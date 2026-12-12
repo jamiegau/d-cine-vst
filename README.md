@@ -1,0 +1,86 @@
+# D-Cine 0.1.0
+
+Two VST3 audio effects and one OpenFX video effect for cinema post-production. This is a development build. Use a copy of your timeline for evaluation.
+
+## Install
+
+Quit the host. Copy each entire bundle, including its Contents directory. Restart the host and search for **D-Cine**.
+
+| Platform | DCineLeqM.vst3 and DCineUpmix.vst3 | DCineLightBudget.ofx.bundle |
+| --- | --- | --- |
+| macOS 12+ Apple silicon | `~/Library/Audio/Plug-Ins/VST3/` | `~/Library/OFX/Plugins/` with the launcher below, or `/Library/OFX/Plugins/` system-wide |
+| Windows x64 | `C:\Program Files\Common Files\VST3\` | `C:\Program Files\Common Files\OFX\Plugins\` |
+| Linux x64 | `~/.vst3/` | `/usr/OFX/Plugins/` or a directory on `OFX_PLUGIN_PATH` |
+
+In Resolve, add the VST3 folder in **Preferences → System → Audio Plugins → VST Effects** if it is missing. Restart Resolve. Check that both effects are enabled. Linux uses host-provided parameter controls, so meter visibility depends on host support for read-only output parameters. All audio processing uses 32-bit float buffers.
+
+On macOS, double-click [scripts/resolve.command](scripts/resolve.command) with Resolve closed to load user OpenFX plugins. This sets the search path for that launch only. An ordinary launch on the test Mac only found system-wide OpenFX effects. Local Apple silicon builds have ad hoc signatures and are unnotarized. Windows builds are unsigned.
+
+## Stereo Upmix
+
+Route a stereo source to **L and R only**. Use a stereo input and 5.1 output where available. For hosts that require matching layouts, insert on a standard **5.1** track or bus with stereo routed exclusively to the first two inputs. Select standard order L, R, C, LFE, Ls, Rs. Avoid 5.1 Film order. Existing C, LFE, Ls and Rs are added to the derived channels before trim. Start with those four inputs silent.
+
+| Profile | Starting point |
+| --- | --- |
+| Adverts | Centred voice-over. Keeps most deep bass and high treble in the fronts, with restrained surrounds. |
+| Narrative | Dialogue and beds with a little more room. |
+| Music | Preserves more of the stereo front image. |
+| Wide | Stronger ambience for landscape, atmosphere and wide effects. |
+| Full-band centre | Extracts common content across the spectrum with no added surrounds. |
+
+Start at the default −6 dB output trim. Audition **Solo centre** and **Solo front L/R** to check voice placement and missing music. Reduce centre extraction if vocals or centred instruments move too far. Return to **Full mix** before export. The optional 80 Hz low-pass LFE send starts off, includes 10 dB attenuation and leaves the fronts full range. Check peaks and downstream loudness after upmixing. The output is unlimited.
+
+The processor analyses overlapping, sine-windowed Fourier transforms. It estimates common sound from mid/side energy, relative channel balance and nearby frequency bins. Time smoothing limits rapid gain changes. The centre signal is subtracted from both fronts and multiplied by √2 in C. Before trim and with silent additional inputs, adding C at −3.01 dB to each corresponding front recovers the delayed source. A full downmix including the decorrelated surrounds can differ. Centred instruments can follow speech into C, and off-centre speech can remain in L/R. The algorithm has no isolated dialogue stem. Reported latency is 2,048 samples at 48 kHz, about 42.7 ms. Bypass retains the delay.
+
+## Leq(m)
+
+Insert after all gain and processing. Choose mono, stereo, 5.1 or 7.1 with side and rear surrounds. Route only the programme. Exclude accessibility and sync tracks before the meter. Eight inputs are treated as 7.1.
+
+- **Transport** starts a fresh reading when playback starts or loops back. Play the entire spot once, including silence. Verify the duration. If the host omits transport state, all processed blocks count.
+- **Manual run** accumulates until **Hold** or **Reset**. Changing LFE calibration clears the reading. Reset takes effect on the next audio block.
+- The target defaults to 82 dB and is editable. Set the value required by your distributor. The difference is integrated Leq(m) minus the target. Sample peak is measured across inputs and does not estimate intersample peaks.
+
+Each channel is M-weighted separately. Ungated energy is summed with front 85 dB, surround 82 dB and LFE 95 dB reference calibration. A −20 dBFS peak sine at 2 kHz on one front channel reads about 85 dB. Use LFE unity or exclusion only if your workflow requires it. The detector follows the [SMPTE RP 2054 frequency table](https://pub.smpte.org/pub/rp2054/rp2054-2010.pdf) and uses the [BS.468 transfer polynomial](https://en.wikipedia.org/wiki/ITU-R_468_noise_weighting) with 6.6 dB at 6.3 kHz. This is an electrical production check. Formal trailer certification requires an appropriate measurement facility.
+
+## Light Budget
+
+Use the OpenFX filter on an opaque, display-referred image after the intended output transform. A colour-managed timeline may apply its display transform after the node tree. Supply the matching transform explicitly or use a display-referred monitoring timeline. Feeding log, scene-linear or intermediate values to a PQ setting gives misleading readings. Input is full-range float RGBA. Linear modes use the editable nits represented by 1.0. Gamma 2.6 is scaled to 48 nits. XYZ PQ uses Y directly.
+
+**Bypass for delivery** or choose **Pass through**. The analysis views draw into rendered pixels. The tool preserves alpha. It measures one complete frame at the host's current render resolution, including letterbox bars. Use full resolution to check small highlights.
+
+| Starting values | Peak | Mean limit | Active black | Diffuse white | Extra highlight allowance |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Lightsteering estimate | 300 | 48 | 0.001 | 33 | 15 |
+| DCI HDR / LED | 299.64 | 299.64 | 0.005 | 100.1 | Disabled |
+| SDR cinema | 48 | 48 | 0.024 | 48 | Disabled |
+| Generic HDR | 108 | 108 | 0.005 | 48 | Disabled |
+
+All entries are in cd/m² (nits). Select a profile to load the values, then edit any limit. Custom retains the current values. The panel shows **CUSTOM** after edits.
+
+The default uses [Barco’s HDR4EU pre-series design figures, page 3](https://www.upf.edu/documents/25941390/219488406/HDR4EU_D5.1_First%2Bpre-series%2Bproduction_vsubm_20190628.pdf/e14eb0f7-23ee-4dcd-1b62-6373b22278bc#page=3). The plugin models frame demand as mean linear luminance and highlight demand as the frame mean of max(Y − diffuse white, 0). The alert trips if either budget or the brightest pixel exceeds its limit. A 300-nit patch filling 10% of an otherwise black frame uses 30 nits mean and 26.7 nits of highlight allowance. This example exceeds the estimated highlight budget even though the frame mean is below 48.
+
+The model cannot predict a specific projector’s optical efficiency, steering geometry, local clipping or colour limits. Confirm final shots with the actual projector or [Barco’s mastering tools](https://www.barco.com/en/solutions/cinema/hdr-by-barco). The LED profile uses the [DCI HDR reference levels](https://docs.dcimovies.com/hdr-addendum/f18141e7bf5acfd5ecb90da80261fec3e762bcf7/) and [DCI test-plan precision](https://ctp.dcimovies.com/latest/ctp.html). It assumes full-frame peak capability. It cannot verify display compliance or gamut.
+
+**Limits** shows above-peak pixels in red, nonzero values below active black in blue and invalid inputs in magenta. Invalid inputs include nonfinite samples, negative channels and PQ above 1. **False colour** also shows above-diffuse highlights in amber, midtones in green and deep shadows in dark grey. **Safe trim** is a conservative global exposure reduction for upper limits only. It may overcorrect highlights and push shadows below the floor. No correction is applied automatically.
+
+## Build and verify
+
+Use CMake 3.22+, Git, Ninja and a C++17 compiler. The first configure fetches pinned Steinberg and OpenFX sources under `build/deps`. See [dependency notices](THIRD_PARTY_NOTICES.txt). For Windows use an x64 developer shell. For native Linux use x86-64. Substitute `Windows` or `Linux` for `mac` in the build path and omit Apple-specific switches.
+
+```sh
+cmake -G Ninja -S . -B build/mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+cmake --build build/mac
+ctest --test-dir build/mac --output-on-failure
+scripts/validate-mac.sh
+python3 scripts/package.py mac
+```
+
+Bundles appear under `build/mac/plugins`. The optional `scripts/cross.sh` uses Zig 0.14.1 from PATH or the absolute executable path in ZIG to cross-build Windows x64 and Linux x64 (glibc 2.28). Run `python3 scripts/package.py` after all three builds to produce the archives and SHA-256 hashes under `dist`.
+
+The tests cover six sample rates, speaker calibration, ungated integration, separation and reconstruction, bypass, LFE, PQ, frame budgeting, render bands and overlay behaviour. On macOS a small native host loads the two actual VST3 bundles, processes test signals, checks the channel configurations and captures their editors. For an optional comparison with an existing WA checkout containing the six generated reference fixtures, run `python3 tests/compare_wa.py ~/git/wa-dcp-player`.
+
+### Verification of this build
+
+On Apple M2 Max, both VST3s passed 47 Steinberg validator tests each. The maximum steady-state deviation from the tabulated M curve was 0.19 dB. The largest difference from the WA reference meter on its six test files was 0.0052 dB. The DSP and image checks passed AddressSanitizer and UndefinedBehaviorSanitizer. The native host verified stereo-to-5.1 and 5.1-to-5.1 output and sample-identical meter pass-through.
+
+Resolve Studio 21.2 loaded the OpenFX effect and recorded both audio plugins as enabled and working. Its scan metadata listed two outputs for the upmixer. Six-channel Fairlight export and grading on a calibrated cinema display remain unverified. Windows and Linux binaries were cross-compiled and checked for entry points. They have not been run on those operating systems.

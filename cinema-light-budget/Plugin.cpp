@@ -1,0 +1,199 @@
+#include "Render.h"
+#include "ofxImageEffect.h"
+namespace {
+using namespace cinema;
+using Effect = OfxImageEffectHandle;
+using Props = OfxPropertySetHandle;
+OfxHost *host;
+OfxMultiThreadSuiteV1 *threads;
+struct HostSchedule {
+    template <class Worker> void operator()(Worker &work) const {
+        unsigned cpus = 1;
+        if (threads && threads->multiThreadNumCPUs(&cpus) == kOfxStatOK && cpus > 1) {
+            auto run = [](unsigned index, unsigned count, void *ptr) {
+                (*static_cast<Worker *>(ptr))(index, count);
+            };
+            if (threads->multiThread(run, std::min(16u, cpus), &work) == kOfxStatOK)
+                return;
+        }
+        work(0, 1);
+    }
+};
+OfxImageEffectSuiteV1 *fx;
+OfxPropertySuiteV1 *prop;
+OfxParameterSuiteV1 *parameters;
+void setHost(OfxHost *h) {
+    host = h;
+}
+void check(OfxStatus s) {
+    if (s != kOfxStatOK)
+        throw s;
+}
+bool same(const char *a, const char *b) {
+    return a && b && std::strcmp(a, b) == 0;
+}
+void describe(Effect e) {
+    Props p;
+    check(fx->getPropertySet(e, &p));
+    prop->propSetString(p, kOfxPropLabel, 0, "D-Cine Light Budget");
+    prop->propSetString(p, kOfxImageEffectPluginPropGrouping, 0, "D-Cine");
+    prop->propSetString(p, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
+    prop->propSetString(p, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
+    prop->propSetString(p, kOfxImageEffectPluginRenderThreadSafety, 0, kOfxImageEffectRenderFullySafe);
+    prop->propSetInt(p, kOfxImageEffectPluginPropHostFrameThreading, 0, 0);
+    prop->propSetInt(p, kOfxImageEffectPropSupportsTiles, 0, 0);
+    prop->propSetInt(p, kOfxImageEffectPropSupportsMultiResolution, 0, 0);
+}
+OfxParamSetHandle params(Effect e) {
+    OfxParamSetHandle p;
+    check(fx->getParamSet(e, &p));
+    return p;
+}
+OfxParamHandle param(Effect e, const char *name) {
+    OfxParamHandle p;
+    check(parameters->paramGetHandle(params(e), name, &p, nullptr));
+    return p;
+}
+template <class T> T value(Effect e, const char *key, double t) {
+    T v;
+    check(parameters->paramGetValueAtTime(param(e, key), t, &v));
+    return v;
+}
+void context(Effect e) {
+    for (auto name : {"Source", "Output"}) {
+        Props p;
+        check(fx->clipDefine(e, name, &p));
+        prop->propSetString(p, kOfxImageEffectPropSupportedComponents, 0, kOfxImageComponentRGBA);
+        prop->propSetInt(p, kOfxImageEffectPropSupportsTiles, 0, 0);
+    }
+    auto define = [&](const char *type, const char *name, const char *title) {
+        Props p;
+        check(parameters->paramDefine(params(e), type, name, &p));
+        prop->propSetString(p, kOfxPropLabel, 0, title);
+        prop->propSetInt(p, kOfxParamPropAnimates, 0, 0);
+        return p;
+    };
+    auto list = [&](const char *name, const char *title, std::initializer_list<const char *> options) {
+        Props p = define(kOfxParamTypeChoice, name, title);
+        int i = 0;
+        for (auto item : options)
+            prop->propSetString(p, kOfxParamPropChoiceOption, i++, item);
+        prop->propSetInt(p, kOfxParamPropDefault, 0, 0);
+    };
+    list(
+        "profile", "Load starting values",
+        {"Barco Lightsteering (estimate)", "DCI HDR / LED 299.6", "SDR cinema 48", "HDR 108", "Custom"});
+    list("encoding", "Input (full range)",
+         {"PQ / Rec.2020", "PQ / P3-D65", "PQ / XYZ", "Linear / Rec.2020", "Linear / P3-D65",
+          "Gamma 2.6 / P3-D65"});
+    list("view", "Display",
+         {"Budget panel", "Limits and panel", "False colour and panel", "Limits only", "Pass through"});
+    auto number = [&](const char *name, const char *title, double initial, double lo, double hi,
+                      int decimals = 1) {
+        Props p = define(kOfxParamTypeDouble, name, title);
+        prop->propSetDouble(p, kOfxParamPropDefault, 0, initial);
+        for (auto key : {kOfxParamPropMin, kOfxParamPropDisplayMin})
+            prop->propSetDouble(p, key, 0, lo);
+        for (auto key : {kOfxParamPropMax, kOfxParamPropDisplayMax})
+            prop->propSetDouble(p, key, 0, hi);
+        prop->propSetInt(p, kOfxParamPropDigits, 0, decimals);
+    };
+    auto p = profiles[0];
+    number("peak", "Peak (nits)", p.peak, 1, 10000, 2);
+    number("mean", "Frame mean limit (nits)", p.average, 1, 10000, 2);
+    number("floor", "Active black (nits)", p.black, 0, 1, 4);
+    number("diffuse", "Diffuse white (nits)", p.diffuse, 0, 10000);
+    number("extra", "Highlight budget (0 disables)", p.highlights, 0, 10000);
+    number("white", "Linear 1.0 (nits)", 100, 1, 10000);
+}
+void changed(Effect e, Props args) {
+    char *key = nullptr, *reason = nullptr;
+    prop->propGetString(args, kOfxPropName, 0, &key);
+    prop->propGetString(args, kOfxPropChangeReason, 0, &reason);
+    if (!same(reason, kOfxChangeUserEdited) || !same(key, "profile"))
+        return;
+    int index;
+    check(parameters->paramGetValue(param(e, "profile"), &index));
+    if (index < 0 || index >= 4)
+        return;
+    auto p = profiles[index];
+    parameters->paramSetValue(param(e, "peak"), p.peak);
+    parameters->paramSetValue(param(e, "mean"), p.average);
+    parameters->paramSetValue(param(e, "floor"), p.black);
+    parameters->paramSetValue(param(e, "diffuse"), p.diffuse);
+    parameters->paramSetValue(param(e, "extra"), p.highlights);
+}
+struct Frame : Image {
+    Props handle = nullptr;
+    ~Frame() {
+        if (handle)
+            fx->clipReleaseImage(handle);
+    }
+    void get(Effect e, const char *name, double t) {
+        OfxImageClipHandle clip;
+        check(fx->clipGetHandle(e, name, &clip, nullptr));
+        check(fx->clipGetImage(clip, t, nullptr, &handle));
+        void *addr;
+        check(prop->propGetPointer(handle, kOfxImagePropData, 0, &addr));
+        data = static_cast<float *>(addr);
+        check(prop->propGetIntN(handle, kOfxImagePropBounds, 4, bounds));
+        check(prop->propGetInt(handle, kOfxImagePropRowBytes, 0, &stride));
+        char *depth, *components;
+        check(prop->propGetString(handle, kOfxImageEffectPropPixelDepth, 0, &depth));
+        check(prop->propGetString(handle, kOfxImageEffectPropComponents, 0, &components));
+        if (!data || !same(depth, kOfxBitDepthFloat) || !same(components, kOfxImageComponentRGBA))
+            throw OfxStatus(kOfxStatErrFormat);
+    }
+};
+void render(Effect e, Props args) {
+    double t;
+    int area[4];
+    check(prop->propGetDouble(args, kOfxPropTime, 0, &t));
+    check(prop->propGetIntN(args, kOfxImageEffectPropRenderWindow, 4, area));
+    Frame src, dst;
+    src.get(e, "Source", t);
+    dst.get(e, "Output", t);
+    auto val = [&](const char *key) { return value<double>(e, key, t); };
+    int view = value<int>(e, "view", t), profile = value<int>(e, "profile", t);
+    Decoder decode{value<int>(e, "encoding", t), val("white")};
+    Limits l{val("peak"), val("mean"), val("floor"), val("diffuse"), val("extra")};
+    processFrame(
+        src, dst, area, decode, l, profile, view, [e]() { return fx->abort(e); }, HostSchedule{});
+}
+OfxStatus entry(const char *action, const void *handle, Props args, Props) {
+    try {
+        Effect e = (Effect)handle;
+        if (same(action, kOfxActionLoad)) {
+            threads = (OfxMultiThreadSuiteV1 *)host->fetchSuite(host->host, kOfxMultiThreadSuite, 1);
+            fx = (OfxImageEffectSuiteV1 *)host->fetchSuite(host->host, kOfxImageEffectSuite, 1);
+            prop = (OfxPropertySuiteV1 *)host->fetchSuite(host->host, kOfxPropertySuite, 1);
+            parameters = (OfxParameterSuiteV1 *)host->fetchSuite(host->host, kOfxParameterSuite, 1);
+            if (!fx || !prop || !parameters)
+                return kOfxStatErrMissingHostFeature;
+        } else if (same(action, kOfxActionDescribe))
+            describe(e);
+        else if (same(action, kOfxImageEffectActionDescribeInContext))
+            context(e);
+        else if (same(action, kOfxActionInstanceChanged))
+            changed(e, args);
+        else if (same(action, kOfxImageEffectActionRender))
+            render(e, args);
+        else
+            return kOfxStatReplyDefault;
+        return kOfxStatOK;
+    } catch (OfxStatus s) {
+        return s;
+    } catch (...) {
+        return kOfxStatFailed;
+    }
+}
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 0, setHost, entry};
+} // namespace
+extern "C" {
+OfxExport int OfxGetNumberOfPlugins() {
+    return 1;
+}
+OfxExport OfxPlugin *OfxGetPlugin(int i) {
+    return i == 0 ? &plugin : nullptr;
+}
+}
