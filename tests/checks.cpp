@@ -79,6 +79,11 @@ void upmix() {
                 front += out[0] * out[0];
                 rear += out[4] * out[4];
             }
+            CHECK(u.voice() < .01f); // steady 1250 Hz tone
+            if (mode == 0)
+                CHECK(u.extracted() > .99f);
+            if (mode == 1 || mode == 2)
+                CHECK(u.extracted() < .001f);
             if (mode == 0)
                 CHECK(centre > 10 && front < 1e-4 && rear < 1e-5);
             else
@@ -91,6 +96,16 @@ void upmix() {
     }
     u.prepare(48000);
     m.bypass = false;
+    // A centred signal with changing spectral shape and high harmonics.
+    for (int i = 0; i < 96000; ++i) {
+        double t = 2 * pi * i / 48000;
+        float v = .1f * (std::sin(190 * t) + std::sin((i / 4096 % 2 ? 800 : 2250) * t) +
+                         .6 * std::sin(3100 * t));
+        u.push({v, v}, m);
+    }
+    CHECK(u.extracted() > .99f && u.voice() > .15f && u.voice() <= u.extracted());
+    u.reset();
+    CHECK(u.extracted() == 0 && u.voice() == 0);
     m.bass = 1;
     std::mt19937 rng(45);
     std::uniform_real_distribution<float> noise(-.25, .25);

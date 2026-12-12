@@ -1,4 +1,5 @@
 #pragma once
+#include "History.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -81,9 +82,14 @@ struct Meter {
     Weight filters[8], initial;
     double rate = 48000, total = 0, second = 0, last = -120, peak = 0;
     uint64_t count = 0;
-    int partial = 0;
+    // Fixed-duration energy slices. Refresh every 50 ms, even after hours of playback.
+    History *history = nullptr;
+    std::array<double, History::hz> slices{};
+    int partial = 0, cursor = 0, sliceFrames = 2400;
+    explicit Meter(History *h = nullptr) : history(h) {}
     void prepare(double sr) {
         rate = sr;
+        sliceFrames = std::max(1, int(std::round(rate / History::hz)));
         initial.prepare(sr);
         reset();
     }
@@ -92,7 +98,10 @@ struct Meter {
             f = initial;
         total = second = peak = 0;
         count = 0;
-        partial = 0;
+        partial = cursor = 0;
+        slices.fill(0);
+        if (history)
+            history->reset();
         last = -120;
     }
     // An amplitude 0.1 reference sine at 2 kHz in one front channel is 85 dB.
@@ -110,8 +119,16 @@ struct Meter {
         total += energy;
         second += energy;
         count++;
-        if (++partial >= int(rate + .5)) {
-            last = level(second / partial);
+        if (++partial >= sliceFrames) {
+            slices[cursor] = second;
+            cursor = (cursor + 1) % History::hz;
+            // Re-sum the small ring to avoid residual energy after a loud passage.
+            double window = 0;
+            for (double e : slices)
+                window += e;
+            last = level(window / std::min<uint64_t>(count, sliceFrames * History::hz));
+            if (history)
+                history->append(float(last));
             second = 0;
             partial = 0;
         }

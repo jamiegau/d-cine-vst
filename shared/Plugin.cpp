@@ -14,7 +14,7 @@ class Plugin final : public SingleComponentEffect {
 #ifdef DCineUpmix
     Upmix dsp;
 #else
-    Meter dsp;
+    Meter dsp{&display.history};
     bool wasPlaying = false;
     int64 expected = 0;
     bool clearRequested = false;
@@ -179,11 +179,13 @@ class Plugin final : public SingleComponentEffect {
                 float(std::pow(10., (values[Trim] * 24 - 24) / 20)),
                 int(std::round(values[Monitor] * 3)),
                 values[Bypass] >= .5};
-        float peaks[6]{};
+        float peaks[8]{};
         for (int i = 0; i < d.numSamples; i++) {
             std::array<float, 6> sample{};
             for (int c = 0; c < nc; c++)
                 sample[c] = in.channelBuffers32[c][i];
+            for (int c = 0; c < 2; ++c)
+                peaks[6 + c] = std::max(peaks[6 + c], std::abs(sample[c]));
             auto result = dsp.push(sample, mix);
             for (int c = 0; c < 6; c++) {
                 out.channelBuffers32[c][i] = result[c];
@@ -191,8 +193,10 @@ class Plugin final : public SingleComponentEffect {
             }
         }
         float decay = std::exp(-d.numSamples / (.42 * processSetup.sampleRate));
-        for (int c = 0; c < 6; c++)
+        for (int c = 0; c < 8; c++)
             display.meters[c] = std::max(peaks[c], display.meters[c].load() * decay);
+        display.meters[8] = mix.bypass ? 0.f : dsp.extracted();
+        display.meters[9] = mix.bypass ? 0.f : dsp.voice();
 #else
         if (out.numChannels != nc)
             return kResultFalse;
@@ -241,11 +245,11 @@ using namespace Steinberg::Vst;
 BEGIN_FACTORY_DEF("D-Cine", "", "")
 #ifdef DCineUpmix
 DEF_CLASS2(INLINE_UID(0x942CB4DF, 0xFC174F7A, 0x99DA5A9A, 0x8C344992), PClassInfo::kManyInstances,
-           kVstAudioEffectClass, "D-Cine Stereo Upmix", 0, "Fx|Spatial", "0.1.0", kVstVersionString,
+           kVstAudioEffectClass, "D-Cine Stereo Upmix", 0, "Fx|Spatial", "0.2.0", kVstVersionString,
            dcine::Plugin::create)
 #else
 DEF_CLASS2(INLINE_UID(0xABF61C9B, 0x655242D1, 0xA18C90DD, 0x302B4F99), PClassInfo::kManyInstances,
-           kVstAudioEffectClass, "D-Cine Leq(m)", 0, "Fx|Analyzer", "0.1.0", kVstVersionString,
+           kVstAudioEffectClass, "D-Cine Leq(m)", 0, "Fx|Analyzer", "0.2.0", kVstVersionString,
            dcine::Plugin::create)
 #endif
 END_FACTORY

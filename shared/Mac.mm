@@ -17,6 +17,16 @@ struct MacCanvas : Canvas {
         [color(v) setFill];
         NSRectFill(NSMakeRect(x, y, w, h));
     }
+    void trace(int x, int width, const int *ys, int count, int v) override {
+        NSBezierPath *line = [NSBezierPath bezierPath];
+        [line moveToPoint:NSMakePoint(x, ys[0])];
+        for (int i = 1; i < count; ++i)
+            [line lineToPoint:NSMakePoint(x + double(width) * i / (count - 1), ys[i])];
+        [line setLineWidth:1.8];
+        [line setLineJoinStyle:NSLineJoinStyleRound];
+        [color(v) setStroke];
+        [line stroke];
+    }
     void text(int x, int y, int size, int v, const char *s, bool bold) override {
         NSFont *font = [NSFont systemFontOfSize:size
                                          weight:bold ? NSFontWeightSemibold : NSFontWeightRegular];
@@ -47,6 +57,7 @@ struct MacCanvas : Canvas {
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     if (editor)
         editor->down(p.x, p.y);
+    [self setNeedsDisplay:YES];
 }
 - (void)mouseDragged:(NSEvent *)event {
     if (editor)
@@ -61,6 +72,24 @@ namespace dcine {
 class MacEditor final : public Editor {
     DCPanel *view = nil;
     NSTimer *timer = nil;
+#ifdef DCineUpmix
+    NSTextField *field = nil;
+    void beginName(const char *name) override {
+        field = [[NSTextField alloc] initWithFrame:NSMakeRect(72, 232, 496, 30)];
+        [field setFont:[NSFont systemFontOfSize:16]];
+        [field setStringValue:[NSString stringWithUTF8String:name]];
+        [field setPlaceholderString:@"Preset name"];
+        [view addSubview:field];
+        [view.window makeFirstResponder:field];
+        [field selectText:nil];
+    }
+    std::string readName() override { return [[field stringValue] UTF8String]; }
+    void endName() override {
+        [field removeFromSuperview];
+        [field release];
+        field = nil;
+    }
+#endif
 
   public:
     using Editor::Editor;
@@ -74,17 +103,21 @@ class MacEditor final : public Editor {
         view = [[DCPanel alloc] initWithFrame:NSMakeRect(0, 0, W, H)];
         view->editor = this;
         [(NSView *)parent addSubview:view];
-        timer = [[NSTimer scheduledTimerWithTimeInterval:1. / 24
-                                                  target:view
-                                                selector:@selector(refresh:)
-                                                userInfo:nil
-                                                 repeats:YES] retain];
+        timer = [[NSTimer timerWithTimeInterval:1. / 24
+                                         target:view
+                                       selector:@selector(refresh:)
+                                       userInfo:nil
+                                        repeats:YES] retain];
+        [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
         return Editor::attached(parent, type);
     }
     void detach() {
         if (!view)
             return;
         up();
+#ifdef DCineUpmix
+        endName();
+#endif
         [timer invalidate];
         [timer release];
         timer = nil;

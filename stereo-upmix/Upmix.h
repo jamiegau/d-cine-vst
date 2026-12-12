@@ -79,8 +79,47 @@ class Upmix {
         f = std::clamp(f, 0.f, 1.f);
         return f * f * (3 - 2 * f);
     }
+    // Metering only. Compare the masked centre energy with the whole stereo
+    // input. Estimate voice activity from changing speech-band spectral shape,
+    // rejecting single sustained tones, bass and steady broadband material.
+    struct Detection {
+        using Bands = std::array<float, 7>;
+        Bands previous{};
+        float general = 0, speech = 0, activity = 0, articulation = 0;
+        void update(float total, float centre, Bands bands, float dt) {
+            float speechPower = 0, largest = 0;
+            for (float b : bands) {
+                speechPower += b;
+                largest = std::max(largest, b);
+            }
+            // Evidence of consonants and upper formants. Hold through vowels.
+            float upper = (bands[5] + bands[6]) / (speechPower + 1e-18f);
+            float presence = smooth((upper - .001f) / .02f);
+            articulation += (presence > articulation ? .4f : .04f) * (presence - articulation);
+            float change = 0;
+            for (int i = 0; i < int(bands.size()); ++i) {
+                float part = bands[i] / (speechPower + 1e-18f);
+                change += std::abs(part - previous[i]);
+                previous[i] += .14f * (part - previous[i]);
+            }
+            float spread = smooth((1 - largest / (speechPower + 1e-18f)) * 3.2f);
+            float vocal = smooth((speechPower / (centre + 1e-18f) - .35f) * 2.f);
+            float motion = smooth((change - .12f) * 2.f);
+            activity += (motion > activity ? .32f : .055f) * (motion - activity);
+            float fraction = total > 1e-9f ? std::min(1.f, centre / total) : 0;
+            auto meter = [dt](float &current, float target) {
+                current += (1 - std::exp(-dt / (target > current ? .055f : .18f))) * (target - current);
+                if (current < .0001f)
+                    current = 0;
+            };
+            meter(general, fraction);
+            meter(speech, fraction * vocal * spread * activity * articulation);
+        }
+    } detection;
     void frame(const Mix &mix) {
         const auto &profile = profiles[mix.preset];
+        Detection::Bands bands{};
+        float total = 0, routed = 0;
         for (int i = 0; i < n; ++i) {
             auto &d = delay[(head + i) & (n - 1)];
             spectrum[i] = C(d[0], d[1]) * window[i];
@@ -127,10 +166,25 @@ class Upmix {
             t.room += (firstFrame ? 1.f : .48f) * (room - t.room);
             // One inverse complex transform returns common and diffuse signals.
             C a = spectrum[k] * t.mask, b = extract[k] * t.room;
+            const float weight = (k == 0 || k == n / 2) ? .5f : 1.f;
+            total += weight * (std::norm(spectrum[k]) + std::norm(extract[k]));
+            float power = weight * std::norm(a);
+            routed += power;
+            if (hz >= 90 && hz < 6000) {
+                int band = hz < 200    ? 0
+                           : hz < 350  ? 1
+                           : hz < 600  ? 2
+                           : hz < 1000 ? 3
+                           : hz < 1700 ? 4
+                           : hz < 3000 ? 5
+                                       : 6;
+                bands[band] += power;
+            }
             extract[k] = a + C(0, 1) * b;
             if (k > 0 && k < n / 2)
                 extract[n - k] = std::conj(a) + C(0, 1) * std::conj(b);
         }
+        detection.update(total, routed, bands, hop / rate);
         firstFrame = false;
         fft(extract, true);
         for (int i = 0; i < n; ++i)
@@ -138,6 +192,8 @@ class Upmix {
     }
 
   public:
+    float extracted() const { return detection.general; }
+    float voice() const { return detection.speech; }
     int latency() const { return n; }
     void prepare(double sr) {
         rate = float(sr);
@@ -168,6 +224,7 @@ class Upmix {
     }
     void reset() {
         head = 0;
+        detection = {};
         fresh = firstFrame = true;
         std::fill(delay.begin(), delay.end(), std::array<float, 6>{});
         std::fill(ola.begin(), ola.end(), C{});

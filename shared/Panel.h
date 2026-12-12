@@ -1,4 +1,5 @@
 #pragma once
+#include "loudness-meter/History.h"
 #include "public.sdk/source/vst/vstsinglecomponenteffect.h"
 #include <algorithm>
 #include <array>
@@ -10,7 +11,10 @@ namespace dcine {
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 struct Display {
-    std::atomic<float> meters[6]{};
+    std::atomic<float> meters[10]{};
+#ifndef DCineUpmix
+    History history;
+#endif
     std::atomic<int> channels{0};
     std::atomic<bool> running{false};
 };

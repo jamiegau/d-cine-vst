@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 #define CHECK(x)                                                                                        \
@@ -162,6 +163,12 @@ int main(int argc, char **argv) {
             std::printf("  Leq(m) %.6f dB   sample peak %.2f dBFS   pass-through bit-identical\n",
                         results[0], results[3]);
         }
+        // Exercise the real NSView without ever accessing the user's preset library.
+        char sandbox[] = "/tmp/dcine-editor-XXXXXX";
+        if (!fileMode) {
+            CHECK(mkdtemp(sandbox));
+            CHECK(setenv("HOME", sandbox, 1) == 0);
+        }
         auto *v = editor->createView(ViewType::kEditor);
         ViewRect r;
         CHECK(v && v->getSize(&r) == kResultOk);
@@ -169,11 +176,83 @@ int main(int argc, char **argv) {
         CHECK(v->attached(parent, kPlatformTypeNSView) == kResultOk);
         auto *panel = parent.subviews.firstObject;
         CHECK(panel);
-        NSBitmapImageRep *rep = [panel bitmapImageRepForCachingDisplayInRect:panel.bounds];
-        [panel cacheDisplayInRect:panel.bounds toBitmapImageRep:rep];
-        CHECK([[rep representationUsingType:NSBitmapImageFileTypePNG
-                                 properties:@{}] writeToFile:[NSString stringWithUTF8String:argv[3]]
-                                                  atomically:YES]);
+        auto capture = [&](NSString *name) {
+            NSBitmapImageRep *rep = [panel bitmapImageRepForCachingDisplayInRect:panel.bounds];
+            [panel cacheDisplayInRect:panel.bounds toBitmapImageRep:rep];
+            CHECK([[rep representationUsingType:NSBitmapImageFileTypePNG
+                                     properties:@{}] writeToFile:name atomically:YES]);
+        };
+        auto name = [NSString stringWithUTF8String:argv[3]];
+        capture(name);
+        if (!fileMode) {
+            auto click = [&](int x, int y) {
+                auto pos = [panel convertPoint:NSMakePoint(x, y) toView:nil];
+                auto event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+                                                location:pos
+                                           modifierFlags:0
+                                               timestamp:0
+                                            windowNumber:0
+                                                 context:nil
+                                             eventNumber:0
+                                              clickCount:1
+                                                pressure:1];
+                [panel mouseDown:event];
+                [panel mouseUp:event];
+            };
+            auto extra = [&](NSString *suffix) {
+                capture([name.stringByDeletingPathExtension stringByAppendingString:suffix]);
+            };
+            click(465, 32);
+            extra(@"-help.png");
+            click(555, 32);
+            CHECK(editor->getParamNormalized(0) == 0);
+            if (mix) {
+                click(566, 81); // protected startup preset
+                click(300, 168);
+                double focus = editor->getParamNormalized(2);
+                CHECK(focus > .3 && focus < .4);
+                click(470, 81);
+                auto *field = (NSTextField *)panel.subviews.firstObject;
+                CHECK(field);
+                field.stringValue = @"Voice test";
+                extra(@"-save.png");
+                field.stringValue = @"ADVERTS";
+                click(511, 352);
+                CHECK(panel.subviews.count == 1);
+                field.stringValue = @"Voice test";
+                click(511, 352);
+                CHECK(panel.subviews.count == 0);
+                click(175, 81);
+                extra(@"-presets.png");
+                click(125, 127);
+                CHECK(std::abs(editor->getParamNormalized(2) - 2. / 3) < 1e-6);
+                click(186, 516);
+                CHECK(editor->getParamNormalized(6) > 0);
+                click(175, 81);
+                click(125, 337);
+                CHECK(editor->getParamNormalized(2) == focus && editor->getParamNormalized(6) == 0);
+                click(375, 168);
+                click(470, 81);
+                click(511, 352);
+                click(511, 352); // confirm overwrite
+                click(175, 81);
+                click(125, 127);
+                click(175, 81);
+                click(125, 337);
+                CHECK(editor->getParamNormalized(2) > .5);
+                click(566, 81);
+                click(511, 352); // confirm delete
+                auto folder = std::filesystem::path(sandbox) /
+                              "Library/Application Support/D-Cine/Stereo Upmix/Presets";
+                CHECK(std::filesystem::is_empty(folder));
+            } else {
+                click(380, 465);
+                CHECK(editor->getParamNormalized(2) == 1);
+                click(556, 465);
+                CHECK(editor->getParamNormalized(3) == 1);
+            }
+            std::filesystem::remove_all(sandbox);
+        }
         v->removed();
         v->release();
         [parent release];
