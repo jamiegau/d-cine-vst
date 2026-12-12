@@ -2,7 +2,9 @@
 #include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "public.sdk/source/vst/hosting/parameterchanges.h"
 #import <Cocoa/Cocoa.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -17,7 +19,10 @@ using namespace Steinberg::Vst;
     } while (false)
 int main(int argc, char **argv) {
     @autoreleasepool {
-        CHECK(argc == 4);
+        CHECK(argc == 4 || argc == 6 || argc == 7);
+        bool fileMode = argc >= 6;
+        const int rate = argc == 7 ? std::atoi(argv[6]) : 48000;
+        CHECK(rate >= 44100 && rate <= 192000);
         [NSApplication sharedApplication];
         auto path = [NSString stringWithUTF8String:argv[1]];
         CFBundleRef b = CFBundleCreate(nullptr, (CFURLRef)[NSURL fileURLWithPath:path]);
@@ -39,9 +44,10 @@ int main(int argc, char **argv) {
         CHECK(c->queryInterface(IEditController::iid, (void **)&editor) == kResultOk);
         bool mix = std::strstr(info.name, "Upmix");
         int nc = atoi(argv[2]);
+        CHECK(nc == 6 || (nc == 2 && mix));
         SpeakerArrangement in = nc == 2 ? SpeakerArr::kStereo : SpeakerArr::k51, out = SpeakerArr::k51;
         CHECK(p->setBusArrangements(&in, 1, &out, 1) == kResultOk);
-        ProcessSetup setup{kRealtime, kSample32, 512, 48000};
+        ProcessSetup setup{kRealtime, kSample32, 512, double(rate)};
         CHECK(p->setupProcessing(setup) == kResultOk);
         CHECK(c->setActive(1) == kResultOk);
         CHECK(p->setProcessing(1) == kResultOk);
@@ -60,32 +66,102 @@ int main(int argc, char **argv) {
         d.numSamples = 512;
         d.inputs = &src;
         d.outputs = &dst;
-        double energy[6]{};
-        for (int j = 0; j < 160; j++) {
-            for (int i = 0; i < 512; i++) {
-                double t = (512 * j + i) / 48000.;
-                float tone = .1 * std::sin(2 * 3.141592653589793 * 2000 * t);
-                float side = mix ? .045 * std::sin(2 * 3.141592653589793 * 660 * t) : 0;
-                a[0][i] = tone + side;
-                a[1][i] = mix ? tone - side : 0;
+        ParameterChanges readings(4);
+        d.outputParameterChanges = &readings;
+        double energy[6]{}, peaks[6]{};
+        const int latency = p->getLatencySamples();
+        int64_t frames = 48000 * 2;
+        FILE *input = nullptr, *output = nullptr;
+        if (fileMode) {
+            input = std::fopen(argv[4], "rb");
+            CHECK(input && std::fseek(input, 0, SEEK_END) == 0);
+            long bytes = std::ftell(input);
+            CHECK(bytes > 0 && bytes % (nc * sizeof(float)) == 0);
+            frames = bytes / (nc * sizeof(float));
+            std::rewind(input);
+            if (mix) {
+                output = std::fopen(argv[5], "wb");
+                CHECK(output);
             }
-            CHECK(p->process(d) == kResultOk);
-            for (int k = 0; k < 6; k++)
-                for (int i = 0; i < 512; i++) {
-                    CHECK(std::isfinite(z[k][i]));
-                    if (!mix)
-                        CHECK(z[k][i] == a[k][i]);
-                    energy[k] += z[k][i] * z[k][i];
+        }
+        std::printf("%s   %d -> 6 channels   %.3f s at %d Hz\n", info.name, nc, frames / double(rate),
+                    rate);
+        for (int64_t offset = 0; offset < frames + latency; offset += 512) {
+            d.numSamples = int(std::min<int64_t>(512, frames + latency - offset));
+            float block[512 * 6]{};
+            if (input && offset < frames) {
+                size_t samples = nc * std::min<int64_t>(512, frames - offset);
+                CHECK(std::fread(block, sizeof(float), samples, input) == samples);
+            }
+            for (int i = 0; i < d.numSamples; i++) {
+                if (input) {
+                    for (int ch = 0; ch < nc; ch++)
+                        a[ch][i] = block[nc * i + ch];
+                } else {
+                    double t = (offset + i) / 48000.;
+                    float tone = .1 * std::sin(2 * 3.141592653589793 * 2000 * t);
+                    float side = mix ? .045 * std::sin(2 * 3.141592653589793 * 660 * t) : 0;
+                    a[0][i] = tone + side;
+                    a[1][i] = mix ? tone - side : 0;
                 }
+            }
+            readings.clearQueue();
+            CHECK(p->process(d) == kResultOk);
+            size_t count = 0;
+            for (int i = 0; i < d.numSamples; i++) {
+                if (offset + i < latency)
+                    continue;
+                for (int k = 0; k < 6; k++) {
+                    double x = z[k][i];
+                    CHECK(std::isfinite(x));
+                    if (!mix)
+                        CHECK(x == a[k][i]);
+                    peaks[k] = std::max(peaks[k], std::abs(x));
+                    energy[k] += x * x;
+                    block[count++] = float(x);
+                }
+            }
+            if (output)
+                CHECK(std::fwrite(block, sizeof(float), count, output) == count);
         }
+        if (input)
+            std::fclose(input);
+        if (output)
+            CHECK(std::fclose(output) == 0);
         if (mix) {
-            CHECK(p->getLatencySamples() == 2048);
-            CHECK(energy[2] > 100 && energy[4] > 1 && energy[5] > 1 && energy[3] == 0);
+            if (!fileMode) {
+                CHECK(latency == 2048);
+                CHECK(energy[2] > 100 && energy[4] > 1 && energy[5] > 1 && energy[3] == 0);
+            }
+            std::printf("  Adverts   latency compensated by %d samples\n", latency);
+            const char *names[] = {"L", "R", "C", "LFE", "Ls", "Rs"};
+            for (int k = 0; k < 6; k++) {
+                std::printf("  %-4s", names[k]);
+                if (peaks[k] == 0)
+                    std::puts(" silent");
+                else
+                    std::printf(" %6.1f dBFS peak   %6.1f dBFS RMS\n", 20 * std::log10(peaks[k]),
+                                10 * std::log10(energy[k] / frames));
+            }
+        } else {
+            // Read actual VST3 output parameter events, independent of the UI.
+            double results[4]{};
+            CHECK(readings.getParameterCount() == 4);
+            for (int i = 0; i < 4; i++) {
+                auto *q = readings.getParameterData(i);
+                auto id = q->getParameterId();
+                int32 at;
+                double normalized;
+                CHECK(id >= 100 && id <= 103 &&
+                      q->getPoint(q->getPointCount() - 1, at, normalized) == kResultOk);
+                results[id - 100] = editor->normalizedParamToPlain(id, normalized);
+            }
+            CHECK(std::abs(results[2] - frames / double(rate)) < 1e-5);
+            if (!fileMode)
+                CHECK(std::abs(results[0] - 85) < .05 && std::abs(results[3] + 20) < .01);
+            std::printf("  Leq(m) %.6f dB   sample peak %.2f dBFS   pass-through bit-identical\n",
+                        results[0], results[3]);
         }
-        std::printf("%s %d -> 6 energy", info.name, nc);
-        for (auto v : energy)
-            std::printf(" %.2f", v);
-        std::puts("");
         auto *v = editor->createView(ViewType::kEditor);
         ViewRect r;
         CHECK(v && v->getSize(&r) == kResultOk);

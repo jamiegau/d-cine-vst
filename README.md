@@ -79,8 +79,20 @@ Bundles appear under `build/mac/plugins`. The optional `scripts/cross.sh` uses Z
 
 The tests cover six sample rates, speaker calibration, ungated integration, separation and reconstruction, bypass, LFE, PQ, frame budgeting, render bands and overlay behaviour. On macOS a small native host loads the two actual VST3 bundles, processes test signals, checks the channel configurations and captures their editors. For an optional comparison with an existing WA checkout containing the six generated reference fixtures, run `python3 tests/compare_wa.py ~/git/wa-dcp-player`.
 
+### Mac command-line demonstration
+
+After installing the bundles in your user folders, run the following from the repository root. The demo uses FFmpeg and FFprobe. With no media argument it uses tones. An optional stereo file runs the Adverts profile and measures its six-channel result.
+
+```sh
+./scripts/demo.command "/path/to/stereo-video.mp4"
+```
+
+This runs two local test hosts. The audio host loads the installed VST3s and reads the meter’s output parameter events. The OpenFX host renders the same 280-nit patch in both projection and LED profiles. Results go in `build/demo`, including panel captures and, for a stereo file, `audio/Upmix-5.1.wav` and `audio/Centre.wav`. A subsequent run replaces the demo outputs. Keep source material outside that directory. The WAVs use 48 kHz, 24-bit PCM. The upmix compensates plugin latency and keeps the decoded input length. The centre audition is a direct channel extract without gain changes.
+
+If Node and the WA player are available, the demonstration also measures the same floating-point upmix through the player's WebAssembly implementation. Set `WA_DCP_PLAYER` to override the default checkout at `~/git/wa-dcp-player`. With its six reference files present, the script additionally compares the installed VST3 with the recorded WebAssembly and FFT measurements. The command-line hosts run independently of Resolve.
+
 ### Verification of this build
 
 On Apple M2 Max, both VST3s passed 47 Steinberg validator tests each. The maximum steady-state deviation from the tabulated M curve was 0.19 dB. The largest difference from the WA reference meter on its six test files was 0.0052 dB. The DSP and image checks passed AddressSanitizer and UndefinedBehaviorSanitizer. The native host verified stereo-to-5.1 and 5.1-to-5.1 output and sample-identical meter pass-through.
 
-Resolve Studio 21.2 loaded the OpenFX effect and recorded both audio plugins as enabled and working. Its scan metadata listed two outputs for the upmixer. Six-channel Fairlight export and grading on a calibrated cinema display remain unverified. Windows and Linux binaries were cross-compiled and checked for entry points. They have not been run on those operating systems.
+Resolve Studio 21.2 loaded the OpenFX effect and recorded both audio plugins as enabled and working. Its scan metadata listed two outputs for the upmixer. In a stereo-source playback test with L/R mapped to the first two channels of a 5.1 clip, both VST3 process callbacks ran inside Fairlight. Resolve stopped responding to scripting and desktop controls during the test. The cause is undetermined. The main bus remained stereo. Six-channel Fairlight export and grading on a calibrated cinema display remain unverified. Windows and Linux binaries were cross-compiled and checked for entry points. They have not been run on those operating systems.
