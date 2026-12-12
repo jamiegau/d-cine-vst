@@ -1,21 +1,19 @@
 #pragma once
+#include "Canvas.h"
 #include "Panel.h"
 #ifdef DCineUpmix
 #include "stereo-upmix/Presets.h"
 #endif
 namespace dcine {
-constexpr int W = 640, H = 560;
-struct Canvas {
-    virtual void box(int x, int y, int w, int h, int color) = 0;
-    virtual void text(int x, int y, int size, int color, const char *str, bool bold = false) = 0;
-    virtual void trace(int x, int width, const int *ys, int count, int color) = 0;
-};
 class Editor : public EditorView {
     Display &data;
-    int drag = -1;
+    int drag = -1, lastX = 0, lastY = 0;
+    double position = 0;
     enum Dialog { None, Help, Browse, Naming, Overwrite, Deleting } dialog = None;
-    static constexpr int bg = 0x10161c, card = 0x1b252d, dim = 0xa4b6c2, ink = 0xecf1f5, teal = 0x58e2c1,
-                         orange = 0xffaa60, rail = 0x344653, muted = 0x768997, blue = 0x83bcff;
+    static constexpr int bg = 0x2b2c32, card = 0x35363d, header = 0x24252a, field = 0x1d1e22,
+                         edge = 0x17181c, rail = 0x44464d, muted = 0x85868e, dim = 0xb7b9c1,
+                         ink = 0xf0f0f2, orange = 0xff7752, teal = 0x63d9d4, blue = 0x84bafa,
+                         purple = 0xc494fc;
     double value(int id) { return controller->getParamNormalized(id); }
     void change(int id, double v) {
         controller->setParamNormalized(id, v);
@@ -27,38 +25,86 @@ class Editor : public EditorView {
         controller->endEdit(id);
     }
     void button(Canvas &g, int x, int y, int width, const char *label, int fg, int fill) {
-        g.box(x, y, width, 34, fill);
-        g.text(x + (width - int(std::strlen(label)) * 7) / 2, y + 9, 13, fg, label, true);
+        g.roundBox(x, y + 3, width, 28, 5, edge);
+        g.roundBox(x + 1, y + 4, width - 2, 26, 4, fill);
+        g.label(x + width / 2, y + 9, 13, fg, label, true);
     }
-    void tabs(Canvas &g, int id, int y, int width, std::initializer_list<const char *> labels) {
-        int i = 0, len = width / int(labels.size());
-        int selected = int(std::round(value(id) * (labels.size() - 1)));
+    void tabs(Canvas &g, int id, int x, int y, int width, std::initializer_list<const char *> labels) {
+        int i = 0, n = int(labels.size());
+        int selected = int(std::round(value(id) * (n - 1)));
+        g.roundBox(x, y + 2, width, 30, 7, edge);
+        g.roundBox(x + 1, y + 3, width - 2, 28, 6, rail);
         for (auto label : labels) {
+            int a = x + i * width / n, b = x + (i + 1) * width / n;
             bool on = i == selected;
-            button(g, 24 + i * len, y, len - 3, label, on ? bg : ink, on ? teal : card);
+            if (on)
+                g.roundBox(a + 1, y + 3, b - a - 2, 28, 6, field);
+            else if (i > 0 && i != selected + 1)
+                g.box(a, y + 5, 1, 24, bg);
+            g.label((a + b) / 2, y + 9, 12, on ? orange : ink, label, on);
             ++i;
         }
     }
-    bool tabHit(int x, int y, int id, int top, int width, int count) {
-        if (y < top || y >= top + 34 || x < 24 || x >= 24 + width)
+    bool tabHit(int x, int y, int id, int left, int top, int width, int count) {
+        if (y < top || y >= top + 34 || x < left || x >= left + width)
             return false;
-        click(id, double(std::min(count - 1, (x - 24) / (width / count))) / (count - 1));
+        click(id, double(((x - left + 1) * count - 1) / width) / (count - 1));
         return true;
     }
+    void dial(Canvas &g, int id, int x, int y, const char *caption, double scale, double offset,
+              const char *unit, int color, int r = 33) {
+        double v = value(id);
+        g.label(x, y - r - 31, 12, ink, caption, true);
+        g.circle(x, y + 2, r - 2, edge);
+        g.circle(x, y, r - 2, 0x191a1d);
+        g.arc(x, y, r, 1, 0x1c1d22, 4);
+        g.arc(x, y, r, v, color, 3);
+        g.circle(x, y + 1, r - 7, 0x797b81);
+        g.circle(x, y - 1, r - 8, 0xbcbec2);
+        g.circle(x, y, r - 9, 0xa6a8ad);
+        Point marker[] = {g.radial(x, y, r - 20, v), g.radial(x, y, r - 6, v)};
+        g.path(marker, 2, edge, 3);
+        char buf[48];
+        std::snprintf(buf, sizeof(buf), "%.1f %s", scale * v + offset, unit);
+        g.roundBox(x - 38, y + r + 4, 76, 23, 4, drag == id ? color : edge);
+        g.roundBox(x - 37, y + r + 5, 74, 21, 3, field);
+        g.label(x, y + r + 8, 12, ink, buf, true);
+    }
+    void title(Canvas &g) {
+        g.box(0, 0, W, H, bg);
+        g.box(0, 0, W, 48, header);
+        g.box(0, 47, W, 1, edge);
+        bool bypass = value(Bypass) > .5;
+        g.roundBox(19, 16, 30, 16, 8, 0x121316);
+        g.circle(bypass ? 27 : 41, 24, 5, bypass ? muted : 0xff5935);
+#ifdef DCineUpmix
+        g.text(60, 14, 15, ink, "Stereo Upmix", true);
+        g.text(174, 15, 13, dim, "5.1");
+#else
+        g.text(60, 14, 15, ink, "Cinema Loudness", true);
+        g.text(201, 15, 13, dim, "Leq(m)");
+#endif
+        if (bypass)
+            g.text(274, 16, 12, orange, "Bypassed", true);
+        g.text(616, 16, 12, dim, "D-CINE", true);
+        if (dialog == None || dialog == Help)
+            button(g, 689, 7, 72, dialog == Help ? "Close" : "Help", ink, card);
+    }
     void help(Canvas &g) {
-        g.box(24, 65, 592, 470, card);
-        int y = 82;
+        g.box(20, 60, 740, 453, card);
+        int y = 72;
         auto row = [&](const char *label, const char *a, const char *b = nullptr) {
-            g.text(40, y, 13, teal, label, true);
-            g.text(183, y, 13, ink, a);
+            g.box(40, y - 6, 700, 1, rail);
+            g.text(40, y, 13, ink, label, true);
+            g.text(220, y, 13, dim, a);
             if (b) {
                 y += 18;
-                g.text(183, y, 13, ink, b);
+                g.text(220, y, 13, dim, b);
             }
-            y += 31;
+            y += 27;
         };
 #ifdef DCineUpmix
-        row("Preset", "Click a name to recall a mix. Adverts is the startup preset.",
+        row("Preset", "Select a name or use the arrows. New instances start on Adverts.",
             "An asterisk marks edits. Recall returns to Full mix.");
         row("Save as / Delete", "Name a copy or confirm replacement of a user preset.",
             "Delete removes a user preset. Factory presets are protected.");
@@ -73,7 +119,7 @@ class Editor : public EditorView {
             "the speech-like portion. Centred music can register too.");
         row("Full mix / Solo", "Listen to all channels, C, front L/R or surrounds only.",
             "Switch back to Full mix before rendering.");
-        row("Active / Bypass", "Toggles processing. Bypass preserves the audio delay.");
+        row("Enable switch", "Toggles processing. Bypass preserves the audio delay.");
 #else
         row("Integrated", "Leq(m) across the whole measurement, including silence.",
             "Use this value to check the finished spot against target.");
@@ -90,123 +136,167 @@ class Editor : public EditorView {
         row("LFE +10 dB", "Cinema calibration. Surrounds always count at -3 dB.");
         row("Unity / Exclude", "Count LFE at unity or leave it out of the measurement.",
             "Changing calibration clears the current measurement.");
-        row("Active / Bypass", "Bypass pauses measurement. Audio always passes through.");
+        row("Enable switch", "Bypass pauses measurement. Audio always passes through.");
 #endif
+        row("Dial controls",
+            "Drag up or right to increase. Hold Shift for fine control. Double-click to reset.");
+        row("Peak colour", "Green below -18 dBFS, yellow from -18, red from -6. A border marks 0 dBFS.");
     }
 #ifdef DCineUpmix
 #include "PresetUI.h"
-    void audioMeters(Canvas &g) {
-        char buf[48];
-        g.box(24, 305, 592, 97, card);
-        g.box(278, 318, 1, 71, rail);
-        g.text(38, 316, 12, dim, "INPUT    /    dBFS", true);
-        g.text(298, 316, 12, dim, "CENTRE ANALYSIS", true);
-        auto bar = [&](int x, int y, int w, float amount, int color) {
-            g.box(x, y, w, 7, rail);
-            g.box(x, y, int(w * std::clamp(amount, 0.f, 1.f)), 7, color);
-        };
-        auto peak = [&](int id, int x, int y, int width, const char *label, bool input) {
-            float db = 20 * std::log10(std::max(1e-6f, data.meters[id].load()));
-            int col = db >= 0 ? orange : input ? blue : teal;
+    void bank(Canvas &g, int x, int count, int first, const char *title, const char **names) {
+        constexpr int top = 168, height = 300;
+        int width = 40 + count * 32;
+        g.label(x + width / 2, 109, 13, ink, title, true);
+        g.text(x + 8, 140, 10, dim, "dBFS");
+        char buf[32];
+        for (int i = 0; i < count; ++i) {
+            int cx = x + 52 + i * 32;
+            float db = 20 * std::log10(std::max(1e-6f, data.meters[first + i].load()));
+            g.label(cx, 139, 12, dim, names[i], true);
+            g.meter(cx - 8, top, 16, height, db, true);
             std::snprintf(buf, sizeof(buf), "%.1f", db);
-            g.text(x, y, 13, ink, label, true);
-            g.text(x + width - 41, y, 12, db >= 0 ? orange : dim, db <= -99 ? "--" : buf);
-            if (input)
-                bar(x + 21, y + 5, width - 72, 1 + db / 60, col);
-            else
-                bar(x, y + 23, width, 1 + db / 60, col);
-        };
+            g.label(cx, 482, 10, db <= -99 ? dim : scale::color(db), db <= -99 ? "--" : buf, true);
+        }
+        for (int db = 0; db >= -60; db -= 3) {
+            int y = top + height - scale::pixels(db, height);
+            bool major = (db % 6) == 0;
+            if (major) {
+                std::snprintf(buf, sizeof(buf), "%d", db);
+                g.label(x + 18, y - 7, 10, dim, buf);
+            }
+            for (int i = 0; i < count; ++i)
+                g.box(x + 40 + i * 32 - (major ? 7 : 4), y, major ? 7 : 4, 1, major ? muted : rail);
+        }
+    }
+    void upmix(Canvas &g) {
+        presetBar(g);
+        const char *names[] = {"L", "R", "C", "LFE", "Ls", "Rs"};
+        bank(g, 0, 2, 6, "Input", names);
+        bank(g, 552, 6, 0, "Output", names);
+        g.box(104, 94, 448, 432, edge);
+        g.box(105, 95, 446, 430, card);
+        g.text(121, 109, 13, ink, "Profile", true);
+        tabs(g, Program, 120, 132, 416, {"Adverts", "Narrative", "Music", "Wide", "Full-band C"});
+        for (int x = 216; x <= 440; x += 112)
+            g.box(x, 184, 1, 127, bg);
+        dial(g, Focus, 160, 246, "Centre", 150, 0, "%", purple);
+        dial(g, Room, 272, 246, "Surround", 150, 0, "%", purple);
+        dial(g, Bass, 384, 246, "LFE  80 Hz", 100, 0, "%", teal);
+        dial(g, Trim, 496, 246, "Output trim", 24, -24, "dB", teal);
+        g.box(105, 327, 446, 1, edge);
+        g.text(121, 339, 13, ink, "Centre analysis", true);
+        char buf[32];
         for (int i = 0; i < 2; ++i) {
-            int y = 340 + i * 26;
-            peak(6 + i, 38, y, 226, i ? "R" : "L", true);
-            float fraction = data.meters[8 + i];
-            g.text(298, y, 13, ink, i ? "Voice est." : "General", true);
-            int col = i ? blue : teal;
-            bar(376, y + 5, 170, fraction, col);
-            std::snprintf(buf, sizeof(buf), "%.0f%%", 100 * fraction);
-            g.text(557, y, 12, col, buf, true);
+            int y = 367 + 29 * i;
+            float f = std::clamp(data.meters[8 + i].load(), 0.f, 1.f);
+            g.text(121, y, 12, dim, i ? "Voice estimate" : "General");
+            int col = i ? purple : teal;
+            g.roundBox(223, y + 2, 260, 11, 2, field);
+            if (f > 0)
+                g.box(225, y + 4, int(256 * f), 7, col);
+            std::snprintf(buf, sizeof(buf), "%.0f%%", 100 * f);
+            g.label(510, y, 12, ink, buf, true);
         }
-        const char *labels[] = {"L", "R", "C", "LFE", "Ls", "Rs"};
-        g.text(24, 414, 12, dim, "5.1 OUTPUT    /    dBFS", true);
-        for (int i = 0; i < 6; ++i) {
-            int x = 24 + 99 * i;
-            g.box(x, 436, 96, 50, card);
-            peak(i, x + 8, 445, 80, labels[i], false);
-        }
+        g.box(105, 432, 446, 1, edge);
+        g.text(121, 445, 13, ink, "Monitor", true);
+        tabs(g, Monitor, 120, 471, 416, {"Full mix", "Solo centre", "Solo front L/R", "Solo surrounds"});
     }
 #else
     void graph(Canvas &g, double target) {
-        g.box(24, 227, 592, 166, card);
-        g.text(40, 237, 12, dim, "LAST SECOND    /    Leq(m) dB", true);
-        char buf[64];
+        g.roundBox(18, 186, 744, 188, 4, edge);
+        g.roundBox(19, 187, 742, 186, 3, header);
+        g.text(33, 196, 12, ink, "Leq(m) history", true);
+        g.text(136, 196, 12, dim, "1 s rolling");
+        char buf[56];
         std::snprintf(buf, sizeof(buf), "Target  %.1f dB", target);
-        g.box(471, 244, 18, 2, orange);
-        g.text(498, 237, 12, orange, buf, true);
-        auto height = [](double db) { return 362 - int(96 * std::clamp((db - 40) / 60, 0., 1.)); };
-        constexpr int left = 70, width = 526;
-        for (int db = 40; db <= 100; db += 20) {
-            int y = height(db);
+        g.box(614, 203, 19, 2, orange);
+        g.text(643, 196, 12, orange, buf, true);
+        constexpr int left = 67, width = 668, bottom = 344;
+        auto height = [](double db) { return 344 - std::clamp((db - 40) * 2, 0., 120.); };
+        std::array<float, History::capacity> readings;
+        int n = data.history.read(readings);
+        std::array<Point, History::capacity + 2> pts;
+        for (int i = 0; i < n; ++i)
+            pts[i] = {left + width - width * double(n - 1 - i) / (History::capacity - 1),
+                      height(readings[i])};
+        if (n > 1) {
+            pts[n] = {left + width, bottom};
+            pts[n + 1] = {pts[0].x, bottom};
+            g.path(pts.data(), n + 2, 0x303c4e, 1, true);
+        }
+        for (int db = 40; db <= 100; db += 10) {
+            int y = int(height(db));
             std::snprintf(buf, sizeof(buf), "%d", db);
-            g.text(38, y - 7, 11, dim, buf);
-            g.box(left, y, width, 1, rail);
+            g.label(43, y - 7, 11, dim, buf);
+            g.box(left, y, width, 1, 0x41434a);
         }
         for (int i = 0; i <= 6; ++i) {
             int x = left + i * width / 6;
-            g.box(x, 266, 1, 97, rail);
+            g.box(x, 224, 1, 121, 0x41434a);
             std::snprintf(buf, sizeof(buf), "-%d s", 30 - 5 * i);
-            g.text(x - 13, 370, 11, dim, i == 6 ? "Now" : buf);
+            g.label(x, 351, 11, dim, i == 6 ? "Now" : buf);
         }
-        g.box(left, height(target), width, 1, orange);
-        std::array<float, History::capacity> readings;
-        int n = data.history.read(readings);
-        if (n == 0)
-            return;
-        std::array<int, History::capacity> ys;
-        for (int i = 0; i < n; ++i)
-            ys[i] = height(readings[i]);
-        int span = (n - 1) * width / (History::capacity - 1);
+        for (int x = left; x < left + width; x += 10)
+            g.box(x, int(height(target)), 6, 1, orange);
         if (n > 1)
-            g.trace(left + width - span, span, ys.data(), n, teal);
-        g.box(left + width - 2, ys[n - 1] - 2, 5, 5, teal);
+            g.path(pts.data(), n, blue, 2);
+        if (n)
+            g.circle(left + width, int(pts[n - 1].y), 3, blue);
     }
-    void loudness(Canvas &g, double target) {
+    void loudness(Canvas &g) {
+        double target = value(Target) * 24 + 70;
         float level = data.meters[0], last = data.meters[1], seconds = data.meters[2],
               peak = data.meters[3];
         char buf[72];
-        auto number = [&](int x, float db, const char *label, bool live) {
-            int col = db > target ? orange : live ? teal : ink;
-            g.box(x, 65, 292, 116, card);
-            g.text(x + 15, 77, 12, dim, label, true);
+        g.box(18, 61, 744, 114, edge);
+        for (int i = 0; i < 2; ++i) {
+            int x = 19 + 245 * i;
+            float db = i ? last : level;
+            g.box(x, 62, 244, 112, card);
+            g.text(x + 15, 72, 13, dim, i ? "Last second" : "Integrated", true);
             std::snprintf(buf, sizeof(buf), "%.2f", db);
-            g.text(x + 12, 92, 44, col, db <= -119 ? "--.--" : buf, true);
-            g.text(x + 177, 118, 14, dim, "dB");
-            if (live) {
-                g.box(x + 15, 159, 260, 6, rail);
-                g.box(x + 15, 159, int(260 * std::clamp((db - 40) / 60, 0.f, 1.f)), 6, col);
-                g.box(x + 15 + int(260 * (target - 40) / 60), 155, 2, 14, ink);
+            g.text(x + 12, 88, 42, db > target ? orange : ink, db <= -119 ? "--.--" : buf, true);
+            g.text(x + 171, 113, 14, dim, "dB");
+            if (i) {
+                g.roundBox(x + 16, 150, 212, 8, 2, field);
+                g.box(x + 17, 151, int(210 * std::clamp((db - 40) / 60, 0.f, 1.f)), 6,
+                      db > target ? orange : blue);
+                g.box(x + 17 + int(210 * (target - 40) / 60), 146, 2, 16, ink);
             } else {
                 std::snprintf(buf, sizeof(buf), "%+.2f dB from target", db - target);
-                g.text(x + 16, 150, 13, db > target ? orange : teal,
-                       db <= -119 ? "Waiting for signal" : buf, true);
+                g.text(x + 16, 145, 13, db > target ? orange : dim,
+                       db <= -119 ? "Waiting for signal" : buf);
             }
-        };
-        number(24, level, "INTEGRATED", false);
-        number(324, last, "LAST SECOND", true);
+        }
+        g.box(509, 62, 252, 112, card);
+        g.text(525, 72, 13, dim, "Sample peak", true);
+        std::snprintf(buf, sizeof(buf), "%.1f dBFS", peak);
+        g.label(701, 72, 13, peak <= -119 ? dim : scale::color(peak), peak <= -119 ? "--" : buf, true);
+        g.meter(526, 98, 217, 9, peak, false);
+        g.text(525, 120, 12, dim, "Duration");
         int t = int(seconds * 10);
         std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d.%d", t / 36000, t / 600 % 60, t / 10 % 60,
                       t % 10);
-        g.text(24, 196, 13, dim, "Duration");
-        g.text(90, 196, 13, ink, buf, true);
-        std::snprintf(buf, sizeof(buf), "%.1f dBFS", peak);
-        g.text(218, 196, 13, dim, "Sample peak");
-        g.text(310, 196, 13, peak >= 0 ? orange : ink, peak <= -119 ? "--" : buf, true);
-        std::snprintf(buf, sizeof(buf), "%d ch   /   %s", data.channels.load(),
-                      data.running ? "Running" : "Held");
-        g.text(488, 196, 13, teal, buf, true);
+        g.label(698, 120, 12, ink, buf, true);
+        std::snprintf(buf, sizeof(buf), "%d channels", data.channels.load());
+        g.text(525, 144, 12, dim, buf);
+        g.circle(662, 152, 4, data.running ? teal : muted);
+        g.text(674, 144, 12, ink, data.running ? "Running" : "Held", true);
         graph(g, target);
+        g.box(0, 386, W, 1, edge);
+        g.box(0, 387, W, 139, card);
+        g.box(147, 387, 1, 139, edge);
+        dial(g, Target, 73, 457, "Target", 24, 70, "dB", blue, 28);
+        g.text(168, 417, 13, dim, "Measure", true);
+        g.text(168, 470, 13, dim, "LFE", true);
+        tabs(g, Mode, 258, 408, 386, {"Transport", "Manual run", "Hold"});
+        button(g, 654, 408, 106, "Reset", ink, rail);
+        tabs(g, LFE, 258, 461, 386, {"LFE +10 dB", "LFE unity", "Exclude LFE"});
+        g.label(707, 463, 11, dim, "Surrounds");
+        g.label(707, 478, 12, ink, "-3 dB", true);
     }
 #endif
-
   public:
     Editor(EditController *c, Display &d) : EditorView(c), data(d) {
         setRect(ViewRect(0, 0, W, H));
@@ -220,108 +310,77 @@ class Editor : public EditorView {
             drag = -1;
         }
     }
-    void move(int x) {
-        if (drag >= 0)
-            change(drag, std::clamp((x - 189) / 334., 0., 1.));
+    void move(int x, int y, bool fine) {
+        if (drag < 0)
+            return;
+        position = std::clamp(position + (x - lastX + lastY - y) / (fine ? 1800. : 180.), 0., 1.);
+        lastX = x;
+        lastY = y;
+        change(drag, position);
     }
-    void down(int x, int y) {
+    void down(int x, int y, bool reset) {
         up();
-        if (dialog == Help) {
-            if (y >= 16 && y < 50 && x >= 516 && x < 616)
-                dialog = None;
+        if (y >= 7 && y < 41 && x >= 689 && x < 761 && (dialog == None || dialog == Help)) {
+            dialog = dialog == Help ? None : Help;
             return;
         }
+        if (dialog == Help)
+            return;
 #ifdef DCineUpmix
         if (presetClick(x, y))
             return;
 #endif
-        if (x >= 430 && x < 506 && y >= 16 && y < 50) {
-            dialog = Help;
-            return;
-        }
-        if (x >= 516 && x < 616 && y >= 16 && y < 50) {
+        if (x >= 12 && x < 56 && y >= 7 && y < 41) {
             click(Bypass, value(Bypass) < .5);
             return;
         }
+        int id = -1;
 #ifdef DCineUpmix
-        if (tabHit(x, y, Program, 113, 592, 5)) {
+        if (tabHit(x, y, Program, 120, 132, 416, 5)) {
             int i = library.find(selected);
             if (i < 0 || library.items[i].factory)
                 selected = library.items[int(std::round(value(Program) * 4))].name;
             return;
         }
-        if (tabHit(x, y, Monitor, 502, 592, 4))
+        if (tabHit(x, y, Monitor, 120, 471, 416, 4))
             return;
-        if (y >= 151 && y < 295)
-            drag = Focus + (y - 151) / 36;
+        if (x >= 104 && x < 552 && y >= 200 && y <= 308)
+            id = Focus + (x - 104) / 112;
 #else
-        if (tabHit(x, y, Mode, 451, 438, 3) || tabHit(x, y, LFE, 502, 438, 3))
+        if (tabHit(x, y, Mode, 258, 408, 386, 3) || tabHit(x, y, LFE, 258, 461, 386, 3))
             return;
-        if (x >= 472 && x < 616 && y >= 451 && y < 485) {
+        if (x >= 654 && x < 760 && y >= 408 && y < 442) {
             click(Clear, value(Clear) < .5);
             return;
         }
-        if (y >= 401 && y < 442)
-            drag = Target;
+        if (x >= 25 && x < 122 && y >= 419 && y <= 512)
+            id = Target;
 #endif
-        if (x < 174 || x > 538)
-            drag = -1;
-        if (drag >= 0) {
-            controller->beginEdit(drag);
-            move(x);
+        if (id < 0)
+            return;
+        if (reset) {
+            click(id, defaults[id]);
+            return;
         }
+        drag = id;
+        position = value(id);
+        lastX = x;
+        lastY = y;
+        controller->beginEdit(drag);
     }
     void paint(Canvas &g) {
-        char buf[96];
-        g.box(0, 0, W, H, bg);
-        g.box(24, 21, 4, 24, teal);
-        g.text(38, 21, 18, ink, "D-CINE", true);
-#ifdef DCineUpmix
-        g.text(124, 21, 18, dim, "Stereo Upmix    /    5.1");
-#else
-        g.text(124, 21, 18, dim, "Cinema loudness    /    Leq(m)");
-#endif
+        title(g);
         if (dialog == Help) {
-            button(g, 516, 16, 100, "Close", bg, teal);
             help(g);
             return;
         }
 #ifdef DCineUpmix
-        if (dialog != None) {
+        if (dialog != None)
             paintPresets(g);
-            return;
-        }
-#endif
-        bool bypass = value(Bypass) > .5;
-        button(g, 430, 16, 76, "Help", ink, rail);
-        button(g, 516, 16, 100, bypass ? "BYPASS" : "ACTIVE", bypass ? bg : teal,
-               bypass ? orange : card);
-        auto slider = [&](int id, int y, const char *label, double scale, double offset,
-                          const char *unit) {
-            double v = value(id);
-            g.text(24, y, 14, ink, label);
-            g.box(189, y + 7, 334, 4, rail);
-            g.box(189, y + 7, int(334 * v), 4, teal);
-            g.box(185 + int(334 * v), y, 8, 18, ink);
-            std::snprintf(buf, sizeof(buf), "%.1f %s", v * scale + offset, unit);
-            g.text(540, y, 13, teal, buf, true);
-        };
-#ifdef DCineUpmix
-        presetBar(g);
-        tabs(g, Program, 113, 592, {"Adverts", "Narrative", "Music", "Wide", "Full-band C"});
-        slider(Focus, 160, "Centre extraction", 150, 0, "%");
-        slider(Room, 196, "Surround level", 150, 0, "%");
-        slider(Bass, 232, "LFE send   /   80 Hz", 100, 0, "%");
-        slider(Trim, 268, "Output trim", 24, -24, "dB");
-        audioMeters(g);
-        tabs(g, Monitor, 502, 592, {"Full mix", "Solo centre", "Solo front L/R", "Solo surrounds"});
+        else
+            upmix(g);
 #else
-        loudness(g, value(Target) * 24 + 70);
-        slider(Target, 412, "Target   /   Leq(m)", 24, 70, "dB");
-        tabs(g, Mode, 451, 438, {"Transport", "Manual run", "Hold"});
-        button(g, 472, 451, 144, "Reset", ink, rail);
-        tabs(g, LFE, 502, 438, {"LFE +10 dB", "LFE unity", "Exclude LFE"});
-        g.text(482, 511, 13, dim, "Surrounds  -3 dB");
+        loudness(g);
 #endif
     }
 };

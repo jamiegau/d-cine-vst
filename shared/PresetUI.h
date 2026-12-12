@@ -67,23 +67,27 @@ void savePreset(bool overwrite) {
 }
 bool presetClick(int x, int y) {
     if (dialog == None) {
-        if (y < 65 || y >= 99)
+        if (y < 54 || y >= 88)
             return false;
         error.clear();
         library.refresh();
         int i = library.find(selected);
-        if (x >= 24 && x < 421) {
+        if (x >= 82 && x < 457) {
             page = std::max(i, 0) / rows;
             dialog = Browse;
-        } else if (x >= 429 && x < 518) {
+        } else if (x >= 457 && x < 523) {
+            int n = int(library.items.size());
+            choose(library.items[i < 0 ? 0 : (i + (x < 490 ? n - 1 : 1)) % n]);
+        } else if (x >= 554 && x < 654) {
             dialog = Naming;
             beginName(i >= 0 && !library.items[i].factory ? selected.c_str() : "");
-        } else if (x >= 526 && x < 616 && i >= 0 && !library.items[i].factory) {
+        } else if (x >= 664 && x < 762 && i >= 0 && !library.items[i].factory) {
             pending = selected;
             dialog = Deleting;
         }
         return true;
     }
+    x -= 70;
     if (dialog == Browse) {
         if (x >= 48 && x < 592 && y >= 111 && y < 111 + rows * 42) {
             int i = page * rows + (y - 111) / 42;
@@ -117,8 +121,8 @@ bool presetClick(int x, int y) {
 }
 void paintPresets(Canvas &g) {
     if (dialog == Browse) {
-        g.box(24, 64, 592, 462, card);
-        g.text(48, 79, 17, ink, "Select a preset", true);
+        g.roundBox(94, 64, 592, 450, 5, card);
+        g.text(118, 79, 17, ink, "Select a preset", true);
         for (int j = 0; j < rows; ++j) {
             int i = page * rows + j;
             if (i >= int(library.items.size()))
@@ -126,55 +130,65 @@ void paintPresets(Canvas &g) {
             auto &p = library.items[i];
             int y = 111 + j * 42;
             bool on = selected == p.name;
-            g.box(48, y, 544, 38, on ? rail : bg);
-            g.text(61, y + 10, 14, on ? teal : ink, p.name.c_str(), true);
-            g.text(461, y + 11, 12, dim,
+            g.box(118, y, 544, 38, on ? rail : bg);
+            g.text(131, y + 10, 14, on ? orange : ink, p.name.c_str(), true);
+            g.text(531, y + 11, 12, dim,
                    i == 0      ? "Factory  /  Default"
                    : p.factory ? "Factory"
                                : "User");
         }
-        button(g, 48, 467, 90, "Previous", page > 0 ? ink : muted, rail);
-        button(g, 152, 467, 90, "Next", (page + 1) * rows < int(library.items.size()) ? ink : muted,
+        button(g, 118, 467, 90, "Previous", page > 0 ? ink : muted, rail);
+        button(g, 222, 467, 90, "Next", (page + 1) * rows < int(library.items.size()) ? ink : muted,
                rail);
         char buf[48];
         std::snprintf(buf, sizeof(buf), "Page %d of %d", page + 1,
                       (int(library.items.size()) + rows - 1) / rows);
-        g.text(270, 476, 13, dim, buf);
-        button(g, 492, 467, 100, "Cancel", ink, rail);
+        g.text(340, 476, 13, dim, buf);
+        button(g, 562, 467, 100, "Cancel", ink, rail);
         return;
     }
     bool naming = dialog == Naming, deleting = dialog == Deleting;
-    g.box(48, 171, 544, 222, card);
-    g.text(72, 192, 19, ink,
+    g.roundBox(118, 171, 544, 222, 5, card);
+    g.text(142, 192, 19, ink,
            naming     ? "Save preset"
            : deleting ? "Delete preset?"
                       : "Replace preset?",
            true);
     if (!naming)
-        g.text(72, 237, 16, teal, pending.c_str(), true);
-    g.text(72, 277, 13, dim,
-           naming     ? "Saves the profile and four sliders. Solo and bypass stay separate."
+        g.text(142, 237, 16, teal, pending.c_str(), true);
+    g.text(142, 277, 13, dim,
+           naming     ? "Saves the profile and four dials. Solo and bypass stay separate."
            : deleting ? "This removes the saved preset. Your current mix will stay as it is."
-                      : "The current profile and sliders will replace the saved settings.");
-    g.text(72, 304, 13, orange, error.c_str());
-    button(g, 342, 336, 108, "Cancel", ink, rail);
-    button(g, 460, 336, 108,
+                      : "The current profile and dials will replace the saved settings.");
+    g.text(142, 304, 13, orange, error.c_str());
+    button(g, 412, 336, 108, "Cancel", ink, rail);
+    button(g, 530, 336, 108,
            naming     ? "Save"
            : deleting ? "Delete"
                       : "Replace",
-           bg, deleting ? orange : teal);
+           edge, deleting ? orange : ink);
 }
 void presetBar(Canvas &g) {
     int i = library.find(selected);
     bool editable = i >= 0 && !library.items[i].factory;
-    g.box(24, 65, 397, 34, card);
-    g.text(36, 75, 12, dim, "PRESET", true);
+    g.box(0, 48, W, 46, bg);
+    g.box(0, 93, W, 1, edge);
+    g.text(20, 62, 13, dim, "Preset", true);
+    g.roundBox(82, 57, 441, 28, 4, edge);
+    g.roundBox(83, 58, 373, 26, 3, field);
     std::string title = i < 0 ? "Custom" : selected;
     if (i >= 0 && !matches(library.items[i]))
         title += "  *";
-    g.text(99, 74, 13, ink, title.c_str(), true);
-    for (int k = 0; k < 5; ++k)
-        g.box(395 + k, 80 + k, 10 - 2 * k, 1, teal);
-    button(g, 429, 65, 89, "Save as", ink, card);
-    button(g, 526, 65, 90, "Delete", editable ? orange : muted, card);
+    g.text(94, 62, 13, ink, title.c_str());
+    Point menu[] = {{434, 69}, {438, 73}, {442, 69}};
+    g.path(menu, 3, dim, 2);
+    for (int j = 0; j < 2; ++j) {
+        int x = 457 + j * 33;
+        g.box(x, 58, 32, 26, card);
+        Point arrow[] = {
+            {x + double(j ? 14 : 18), 67}, {x + double(j ? 18 : 14), 71}, {x + double(j ? 14 : 18), 75}};
+        g.path(arrow, 3, ink, 2);
+    }
+    button(g, 554, 54, 100, "Save as", ink, rail);
+    button(g, 664, 54, 98, "Delete", editable ? ink : muted, editable ? rail : card);
 }

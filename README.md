@@ -1,4 +1,4 @@
-# D-Cine 0.2.0
+# D-Cine 0.3.0
 
 Two VST3 audio effects and one OpenFX video effect for cinema post-production. This is a development build. Use a copy of your timeline for evaluation.
 
@@ -16,6 +16,12 @@ In Resolve, add the VST3 folder in **Preferences → System → Audio Plugins �
 
 On macOS, double-click [scripts/resolve.command](scripts/resolve.command) with Resolve closed to load user OpenFX plugins. This sets the search path for that launch only. An ordinary launch on the test Mac only found system-wide OpenFX effects. Local Apple silicon builds have ad hoc signatures and are unnotarized. Windows builds are unsigned.
 
+## Editor controls on Mac and Windows
+
+The top-left switch enables or bypasses the effect. Drag a dial or its numeric field up or right to increase the value. Hold Shift for fine adjustment and double-click to restore the default. Open **Help** for the control guide.
+
+The stereo inputs, six outputs and loudness meter’s sample peak use the WA player scale from −60 to 0 dBFS. The green band ends at −18 dBFS. Yellow starts at −18 dBFS and red starts at −6 dBFS. A pink outline marks peaks at or above 0 dBFS. The band boundaries stay fixed as the bar moves. The Leq(m) readings turn orange above the chosen loudness target. The General and Voice estimate bars show percentages.
+
 ## Stereo Upmix
 
 Route a stereo source to **L and R only**. Use a stereo input and 5.1 output where available. For hosts that require matching layouts, insert on a standard **5.1** track or bus with stereo routed exclusively to the first two inputs. Select standard order L, R, C, LFE, Ls, Rs. Avoid 5.1 Film order. Existing C, LFE, Ls and Rs are added to the derived channels before trim. Start with those four inputs silent.
@@ -30,7 +36,7 @@ Route a stereo source to **L and R only**. Use a stereo input and 5.1 output whe
 
 ### Presets and metering on Mac and Windows
 
-New instances start on **Adverts**. Open **Preset** to recall a factory or personal mix. Recall sets the profile and the four sliders and returns monitoring to Full mix. Clicking a profile tab alone keeps the slider settings. An asterisk marks changes to a preset. Hosts recall saved project settings independently of the preset files.
+New instances start on **Adverts**. Open **Preset** to recall a factory or personal mix. Use the arrows to step through presets. Recall sets the profile and the four dials and returns monitoring to Full mix. Clicking a profile tab alone keeps the dial settings. An asterisk marks changes to a preset. Hosts recall saved project settings independently of the preset files.
 
 Choose **Save as** to store the current mix. Use 1–28 English letters, numbers, spaces, hyphens or underscores. Enter an existing user name to replace it after confirmation. **Delete** removes the selected user preset after confirmation and leaves the current sound unchanged. The five factory presets are protected. Monitor and bypass settings are excluded. Personal presets are in `~/Library/Application Support/D-Cine/Stereo Upmix/Presets` on Mac and `%APPDATA%\D-Cine\Stereo Upmix\Presets` on Windows.
 
@@ -105,6 +111,6 @@ If Node and the WA player are available, the demonstration also measures the sam
 
 On Apple M2 Max, both VST3s passed 47 Steinberg validator tests each. The maximum steady-state deviation from the tabulated M curve was 0.19 dB. The largest difference from the WA reference meter on its six test files was 0.0052 dB. The DSP and image checks passed AddressSanitizer and UndefinedBehaviorSanitizer. The native host verified stereo-to-5.1 and 5.1-to-5.1 output and sample-identical meter pass-through.
 
-In 0.2.0 the Mac host exercised preset protection, saving, recall, replacement, deletion and both Help views. A simulated hour of alternating 2 kHz tone levels produced 72,000 consecutive rolling measurements. Run `DCINE_LONG_TEST=1 build/mac/long_meter` to repeat it. The standard test suite runs a shorter version. The new editors have been tested in the native Mac test host. Linux continues to use generic host controls without the custom views.
+In 0.3.0 the Mac host exercised preset protection, saving, recall, replacement, deletion, dial dragging, fine adjustment, double-click reset and both Help views. A simulated hour of alternating 2 kHz tone levels produced 72,000 consecutive rolling measurements. Run `DCINE_LONG_TEST=1 build/mac/long_meter` to repeat it. The standard test suite runs a shorter version. The new editors have been tested in the native Mac test host. Linux continues to use generic host controls without the custom views.
 
 During 0.1.0 testing, Resolve Studio 21.2 loaded the OpenFX effect and recorded both audio plugins as enabled and working. Its scan metadata listed two outputs for the upmixer. In a stereo-source playback test with L/R mapped to the first two channels of a 5.1 clip, both VST3 process callbacks ran inside Fairlight. Resolve stopped responding to scripting and desktop controls during the test. The cause is undetermined. The main bus remained stereo. Six-channel Fairlight export and grading on a calibrated cinema display remain unverified. Windows and Linux binaries were cross-compiled and checked for entry points. They have not been run on those operating systems.

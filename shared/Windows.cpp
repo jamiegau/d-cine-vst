@@ -11,21 +11,38 @@ struct WindowsCanvas : Canvas {
         SetDCBrushColor(dc, color(v));
         FillRect(dc, &rect, (HBRUSH)GetStockObject(DC_BRUSH));
     }
-    void trace(int x, int width, const int *ys, int count, int v) override {
-        std::array<POINT, History::capacity> points;
+    void roundBox(int x, int y, int w, int h, int r, int v) override {
+        auto old = SelectObject(dc, GetStockObject(DC_BRUSH));
+        auto pen = SelectObject(dc, GetStockObject(NULL_PEN));
+        SetDCBrushColor(dc, color(v));
+        RoundRect(dc, x, y, x + w, y + h, 2 * r, 2 * r);
+        SelectObject(dc, old);
+        SelectObject(dc, pen);
+    }
+    void path(const Point *p, int count, int v, int thickness, bool fill) override {
+        std::array<POINT, History::capacity + 2> points;
+        if (count > int(points.size()))
+            return;
         for (int i = 0; i < count; ++i)
-            points[i] = {x + width * i / (count - 1), ys[i]};
-        HPEN pen = CreatePen(PS_SOLID, 2, color(v));
+            points[i] = {std::lround(p[i].x), std::lround(p[i].y)};
+        HPEN pen = CreatePen(PS_SOLID, thickness, color(v));
         auto previous = SelectObject(dc, pen);
-        Polyline(dc, points.data(), count);
+        if (fill) {
+            auto brush = SelectObject(dc, GetStockObject(DC_BRUSH));
+            SetDCBrushColor(dc, color(v));
+            Polygon(dc, points.data(), count);
+            SelectObject(dc, brush);
+        } else
+            Polyline(dc, points.data(), count);
         SelectObject(dc, previous);
         DeleteObject(pen);
     }
-    void text(int x, int y, int size, int v, const char *str, bool bold) override {
+    void text(int x, int y, int size, int v, const char *str, bool bold, bool centre) override {
         HFONT font = CreateFontA(-size, 0, 0, 0, bold ? 600 : 400, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                                  0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI");
         auto old = SelectObject(dc, font);
         SetTextColor(dc, color(v));
+        SetTextAlign(dc, centre ? TA_CENTER : TA_LEFT);
         TextOutA(dc, x, y, str, int(std::strlen(str)));
         SelectObject(dc, old);
         DeleteObject(font);
@@ -37,7 +54,7 @@ class WinEditor final : public Editor {
     HWND field = nullptr;
     void beginName(const char *name) override {
         field = CreateWindowExA(WS_EX_CLIENTEDGE, "EDIT", name, WS_CHILD | WS_VISIBLE | ES_AUTOHSCROLL,
-                                72, 232, 496, 30, window, nullptr, ghInst, nullptr);
+                                142, 232, 496, 30, window, nullptr, ghInst, nullptr);
         SendMessageW(field, EM_SETLIMITTEXT, 28, 0);
         SetFocus(field);
         SendMessageW(field, EM_SETSEL, 0, -1);
@@ -59,13 +76,14 @@ class WinEditor final : public Editor {
             case WM_TIMER:
                 InvalidateRect(h, nullptr, FALSE);
                 return 0;
+            case WM_LBUTTONDBLCLK:
             case WM_LBUTTONDOWN:
                 SetCapture(h);
-                e->down(short(LOWORD(l)), short(HIWORD(l)));
+                e->down(short(LOWORD(l)), short(HIWORD(l)), msg == WM_LBUTTONDBLCLK);
                 return 0;
             case WM_MOUSEMOVE:
                 if (w & MK_LBUTTON)
-                    e->move(short(LOWORD(l)));
+                    e->move(short(LOWORD(l)), short(HIWORD(l)), (w & MK_SHIFT) != 0);
                 return 0;
             case WM_LBUTTONUP:
                 ReleaseCapture();
@@ -108,6 +126,7 @@ class WinEditor final : public Editor {
         if (!parent || window || isPlatformTypeSupported(type) != kResultTrue)
             return kResultFalse;
         WNDCLASSW wc{};
+        wc.style = CS_DBLCLKS;
         wc.lpfnWndProc = proc;
         wc.hInstance = ghInst;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);

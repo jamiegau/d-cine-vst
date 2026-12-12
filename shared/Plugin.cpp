@@ -245,11 +245,11 @@ using namespace Steinberg::Vst;
 BEGIN_FACTORY_DEF("D-Cine", "", "")
 #ifdef DCineUpmix
 DEF_CLASS2(INLINE_UID(0x942CB4DF, 0xFC174F7A, 0x99DA5A9A, 0x8C344992), PClassInfo::kManyInstances,
-           kVstAudioEffectClass, "D-Cine Stereo Upmix", 0, "Fx|Spatial", "0.2.0", kVstVersionString,
+           kVstAudioEffectClass, "D-Cine Stereo Upmix", 0, "Fx|Spatial", "0.3.0", kVstVersionString,
            dcine::Plugin::create)
 #else
 DEF_CLASS2(INLINE_UID(0xABF61C9B, 0x655242D1, 0xA18C90DD, 0x302B4F99), PClassInfo::kManyInstances,
-           kVstAudioEffectClass, "D-Cine Leq(m)", 0, "Fx|Analyzer", "0.2.0", kVstVersionString,
+           kVstAudioEffectClass, "D-Cine Leq(m)", 0, "Fx|Analyzer", "0.3.0", kVstVersionString,
            dcine::Plugin::create)
 #endif
 END_FACTORY

@@ -185,7 +185,7 @@ int main(int argc, char **argv) {
         auto name = [NSString stringWithUTF8String:argv[3]];
         capture(name);
         if (!fileMode) {
-            auto click = [&](int x, int y) {
+            auto click = [&](int x, int y, int clicks = 1) {
                 auto pos = [panel convertPoint:NSMakePoint(x, y) toView:nil];
                 auto event = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
                                                 location:pos
@@ -194,61 +194,93 @@ int main(int argc, char **argv) {
                                             windowNumber:0
                                                  context:nil
                                              eventNumber:0
-                                              clickCount:1
+                                              clickCount:clicks
                                                 pressure:1];
                 [panel mouseDown:event];
                 [panel mouseUp:event];
             };
+            auto drag = [&](int x, int y, int delta, bool fine = false) {
+                auto event = [&](int at, NSEventType kind) {
+                    auto pos = [panel convertPoint:NSMakePoint(x, at) toView:nil];
+                    return [NSEvent mouseEventWithType:kind
+                                              location:pos
+                                         modifierFlags:fine ? NSEventModifierFlagShift : 0
+                                             timestamp:0
+                                          windowNumber:0
+                                               context:nil
+                                           eventNumber:0
+                                            clickCount:1
+                                              pressure:1];
+                };
+                [panel mouseDown:event(y, NSEventTypeLeftMouseDown)];
+                [panel mouseDragged:event(y - delta, NSEventTypeLeftMouseDragged)];
+                [panel mouseUp:event(y - delta, NSEventTypeLeftMouseUp)];
+            };
             auto extra = [&](NSString *suffix) {
                 capture([name.stringByDeletingPathExtension stringByAppendingString:suffix]);
             };
-            click(465, 32);
+            click(35, 24);
+            CHECK(editor->getParamNormalized(0) == 1);
+            click(35, 24);
+            click(718, 24);
             extra(@"-help.png");
-            click(555, 32);
+            click(718, 24);
             CHECK(editor->getParamNormalized(0) == 0);
             if (mix) {
-                click(566, 81); // protected startup preset
-                click(300, 168);
+                click(506, 71);
+                CHECK(editor->getParamNormalized(1) == .25);
+                click(472, 71);
+                CHECK(editor->getParamNormalized(1) == 0);
+                click(706, 71); // protected startup preset
+                drag(160, 245, -60, true);
+                CHECK(std::abs(editor->getParamNormalized(2) - .633333333) < .00001);
+                click(160, 245, 2);
+                CHECK(std::abs(editor->getParamNormalized(2) - 2. / 3) < .00001);
+                drag(160, 245, -60);
                 double focus = editor->getParamNormalized(2);
                 CHECK(focus > .3 && focus < .4);
-                click(470, 81);
+                click(600, 71);
                 auto *field = (NSTextField *)panel.subviews.firstObject;
                 CHECK(field);
                 field.stringValue = @"Voice test";
                 extra(@"-save.png");
                 field.stringValue = @"ADVERTS";
-                click(511, 352);
+                click(581, 352);
                 CHECK(panel.subviews.count == 1);
                 field.stringValue = @"Voice test";
-                click(511, 352);
+                click(581, 352);
                 CHECK(panel.subviews.count == 0);
-                click(175, 81);
+                click(175, 71);
                 extra(@"-presets.png");
                 click(125, 127);
                 CHECK(std::abs(editor->getParamNormalized(2) - 2. / 3) < 1e-6);
-                click(186, 516);
+                click(276, 487);
                 CHECK(editor->getParamNormalized(6) > 0);
-                click(175, 81);
+                click(175, 71);
                 click(125, 337);
                 CHECK(editor->getParamNormalized(2) == focus && editor->getParamNormalized(6) == 0);
-                click(375, 168);
-                click(470, 81);
-                click(511, 352);
-                click(511, 352); // confirm overwrite
-                click(175, 81);
+                drag(160, 245, 40);
+                click(600, 71);
+                click(581, 352);
+                click(581, 352); // confirm overwrite
+                click(175, 71);
                 click(125, 127);
-                click(175, 81);
+                click(175, 71);
                 click(125, 337);
                 CHECK(editor->getParamNormalized(2) > .5);
-                click(566, 81);
-                click(511, 352); // confirm delete
+                click(706, 71);
+                click(581, 352); // confirm delete
                 auto folder = std::filesystem::path(sandbox) /
                               "Library/Application Support/D-Cine/Stereo Upmix/Presets";
                 CHECK(std::filesystem::is_empty(folder));
             } else {
-                click(380, 465);
+                drag(73, 457, 45);
+                CHECK(editor->getParamNormalized(1) == .75);
+                click(73, 457, 2);
+                CHECK(editor->getParamNormalized(1) == .5);
+                click(580, 423);
                 CHECK(editor->getParamNormalized(2) == 1);
-                click(556, 465);
+                click(695, 423);
                 CHECK(editor->getParamNormalized(3) == 1);
             }
             std::filesystem::remove_all(sandbox);

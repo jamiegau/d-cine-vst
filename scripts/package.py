@@ -11,7 +11,7 @@ targets = {"mac": "macOS-arm64", "Windows": "Windows-x64", "Linux": "Linux-x64"}
 for platform in sys.argv[1:] or targets:
     source = root / "build" / platform / "plugins"
     packages = [source / name for name in ("DCineLeqM.vst3", "DCineUpmix.vst3", "DCineLightBudget.ofx.bundle")]
-    output = dest / f"D-Cine-0.2.0-{targets[platform]}.zip"
+    output = dest / f"D-Cine-0.3.0-{targets[platform]}.zip"
     with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=9) as z:
         for package in packages:
             files = [p for p in package.rglob("*") if p.is_file()

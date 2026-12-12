@@ -17,22 +17,33 @@ struct MacCanvas : Canvas {
         [color(v) setFill];
         NSRectFill(NSMakeRect(x, y, w, h));
     }
-    void trace(int x, int width, const int *ys, int count, int v) override {
+    void roundBox(int x, int y, int w, int h, int r, int v) override {
+        [color(v) setFill];
+        [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x, y, w, h) xRadius:r yRadius:r] fill];
+    }
+    void path(const Point *p, int count, int v, int thickness, bool fill) override {
         NSBezierPath *line = [NSBezierPath bezierPath];
-        [line moveToPoint:NSMakePoint(x, ys[0])];
+        [line moveToPoint:NSMakePoint(p[0].x, p[0].y)];
         for (int i = 1; i < count; ++i)
-            [line lineToPoint:NSMakePoint(x + double(width) * i / (count - 1), ys[i])];
-        [line setLineWidth:1.8];
+            [line lineToPoint:NSMakePoint(p[i].x, p[i].y)];
+        if (fill) {
+            [color(v) setFill];
+            [line fill];
+            return;
+        }
+        [line setLineWidth:thickness];
         [line setLineJoinStyle:NSLineJoinStyleRound];
+        [line setLineCapStyle:NSLineCapStyleRound];
         [color(v) setStroke];
         [line stroke];
     }
-    void text(int x, int y, int size, int v, const char *s, bool bold) override {
+    void text(int x, int y, int size, int v, const char *s, bool bold, bool centre) override {
         NSFont *font = [NSFont systemFontOfSize:size
                                          weight:bold ? NSFontWeightSemibold : NSFontWeightRegular];
-        [[NSString stringWithUTF8String:s]
-               drawAtPoint:NSMakePoint(x, y)
-            withAttributes:@{NSForegroundColorAttributeName : color(v), NSFontAttributeName : font}];
+        NSString *str = [NSString stringWithUTF8String:s];
+        NSDictionary *attrs = @{NSForegroundColorAttributeName : color(v), NSFontAttributeName : font};
+        CGFloat left = centre ? std::round(x - [str sizeWithAttributes:attrs].width / 2) : x;
+        [str drawAtPoint:NSMakePoint(left, y) withAttributes:attrs];
     }
 };
 } // namespace dcine
@@ -56,12 +67,14 @@ struct MacCanvas : Canvas {
 - (void)mouseDown:(NSEvent *)event {
     NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     if (editor)
-        editor->down(p.x, p.y);
+        editor->down(p.x, p.y, event.clickCount == 2);
     [self setNeedsDisplay:YES];
 }
 - (void)mouseDragged:(NSEvent *)event {
+    NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
     if (editor)
-        editor->move([self convertPoint:event.locationInWindow fromView:nil].x);
+        editor->move(p.x, p.y, (event.modifierFlags & NSEventModifierFlagShift) != 0);
+    [self setNeedsDisplay:YES];
 }
 - (void)mouseUp:(NSEvent *)event {
     if (editor)
@@ -75,7 +88,7 @@ class MacEditor final : public Editor {
 #ifdef DCineUpmix
     NSTextField *field = nil;
     void beginName(const char *name) override {
-        field = [[NSTextField alloc] initWithFrame:NSMakeRect(72, 232, 496, 30)];
+        field = [[NSTextField alloc] initWithFrame:NSMakeRect(142, 232, 496, 30)];
         [field setFont:[NSFont systemFontOfSize:16]];
         [field setStringValue:[NSString stringWithUTF8String:name]];
         [field setPlaceholderString:@"Preset name"];
