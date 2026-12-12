@@ -21,6 +21,7 @@
     } while (false)
 constexpr int w = 1280, h = 720;
 struct OfxPropertySetStruct {
+    void *instance = nullptr;
     bool choice = false;
     double number = 0;
     std::map<std::string, std::string> strings;
@@ -148,8 +149,16 @@ void setup() {
         return 0;
     };
     properties.propGetPointer = [](Props p, const char *key, int, void **v) {
+        if (!strcmp(key, kOfxPropInstanceData)) {
+            *v = p->instance;
+            return 0;
+        }
         REQUIRE(!strcmp(key, kOfxImagePropData));
         *v = p->pixels.data();
+        return 0;
+    };
+    properties.propSetPointer = [](Props p, const char *, int, void *v) {
+        p->instance = v;
         return 0;
     };
     params.paramDefine = [](OfxParamSetHandle s, const char *type, const char *name, Props *p) {
@@ -186,7 +195,7 @@ int main(int argc, char **argv) {
     call(kOfxActionLoad);
     call(kOfxActionDescribe);
     call(kOfxImageEffectActionDescribeInContext);
-    REQUIRE(e.controls.params.size() == 9);
+    REQUIRE(e.controls.params.size() == 10);
     for (auto name :
          {"profile", "encoding", "view", "peak", "mean", "floor", "diffuse", "extra", "white"})
         REQUIRE(!e.controls.params.at(name).props.strings.at(kOfxPropLabel).empty());
@@ -220,6 +229,10 @@ int main(int argc, char **argv) {
                     std::fputc(int(255 * std::clamp(out[4 * (y * w + x) + k] * 1.85f, 0.f, 1.f)), f);
         REQUIRE(std::fclose(f) == 0);
     };
+    REQUIRE(e.controls.params.at("view").props.number == 4);
+    call(kOfxImageEffectActionRender);
+    REQUIRE(out == src);
+    set(&e.controls.params.at("view"), 0);
     render("Lightsteering.ppm", true);
     args.strings[kOfxPropName] = "profile";
     args.strings[kOfxPropChangeReason] = kOfxChangeUserEdited;

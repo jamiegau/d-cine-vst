@@ -59,6 +59,19 @@ template <class T> T value(Effect e, const char *key, double t) {
     check(parameters->paramGetValueAtTime(param(e, key), t, &v));
     return v;
 }
+#ifdef DCINE_SCOPE
+using Session = std::shared_ptr<Feed>;
+Props propsOf(Effect e) {
+    Props p;
+    check(fx->getPropertySet(e, &p));
+    return p;
+}
+Session *session(Effect e) {
+    void *raw = nullptr;
+    check(prop->propGetPointer(propsOf(e), kOfxPropInstanceData, 0, &raw));
+    return static_cast<Session *>(raw);
+}
+#endif
 void context(Effect e) {
     for (auto name : {"Source", "Output"}) {
         Props p;
@@ -78,8 +91,16 @@ void context(Effect e) {
         int i = 0;
         for (auto item : options)
             prop->propSetString(p, kOfxParamPropChoiceOption, i++, item);
-        prop->propSetInt(p, kOfxParamPropDefault, 0, 0);
+        int initial = 0;
+#ifdef DCINE_SCOPE
+        if (same(name, "view"))
+            initial = 4;
+#endif
+        prop->propSetInt(p, kOfxParamPropDefault, 0, initial);
     };
+#ifdef DCINE_SCOPE
+    define(kOfxParamTypePushButton, "scope", "Open Light Budget Scope");
+#endif
     list(
         "profile", "Load starting values",
         {"Barco Lightsteering (estimate)", "DCI HDR / LED 299.6", "SDR cinema 48", "HDR 108", "Custom"});
@@ -110,6 +131,18 @@ void changed(Effect e, Props args) {
     char *key = nullptr, *reason = nullptr;
     prop->propGetString(args, kOfxPropName, 0, &key);
     prop->propGetString(args, kOfxPropChangeReason, 0, &reason);
+#ifdef DCINE_SCOPE
+    if (same(reason, kOfxChangeUserEdited) && same(key, "scope")) {
+        auto feed = *session(e);
+        if (!feed->active.exchange(true)) {
+            feed->take();
+            openScope(feed);
+        } else
+            feed->raise = true;
+        check(parameters->paramSetValue(param(e, "view"), 4));
+        return;
+    }
+#endif
     if (!same(reason, kOfxChangeUserEdited) || !same(key, "profile"))
         return;
     int index;
@@ -157,8 +190,26 @@ void render(Effect e, Props args) {
     int view = value<int>(e, "view", t), profile = value<int>(e, "profile", t);
     Decoder decode{value<int>(e, "encoding", t), val("white")};
     Limits l{val("peak"), val("mean"), val("floor"), val("diffuse"), val("extra")};
-    processFrame(
-        src, dst, area, decode, l, profile, view, [e]() { return fx->abort(e); }, HostSchedule{});
+    std::unique_ptr<MapBuilder> map;
+#ifdef DCINE_SCOPE
+    auto feed = *session(e);
+    if (feed->active)
+        map = std::make_unique<MapBuilder>();
+#endif
+    auto stats = processFrame(
+        src, dst, area, decode, l, profile, view, [e]() { return fx->abort(e); }, HostSchedule{},
+        map.get());
+#ifdef DCINE_SCOPE
+    int w = dst.bounds[2] - dst.bounds[0], h = dst.bounds[3] - dst.bounds[1];
+    if (map && stats.n && stats.n == uint64_t(w) * h && !fx->abort(e)) {
+        double fps = 24;
+        prop->propGetDouble(propsOf(e), kOfxImageEffectPropFrameRate, 0, &fps);
+        if (!(fps > 0 && fps < 1000))
+            fps = 24;
+        feed->publish(
+            {std::llround(t), fps, w, h, decode.input, profile, decode.white, stats, map->finish(l)});
+    }
+#endif
 }
 OfxStatus entry(const char *action, const void *handle, Props args, Props) {
     try {
@@ -176,8 +227,18 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
             context(e);
         else if (same(action, kOfxActionCreateInstance) || same(action, kOfxActionDestroyInstance) ||
                  same(action, kOfxActionUnload)) {
-            // The host owns all parameters. We have no per-instance allocation,
-            // but Resolve treats a default reply at creation as a failed effect.
+#ifdef DCINE_SCOPE
+            if (same(action, kOfxActionCreateInstance)) {
+                auto slot = std::make_unique<Session>(std::make_shared<Feed>());
+                check(prop->propSetPointer(propsOf(e), kOfxPropInstanceData, 0, slot.get()));
+                slot.release();
+            } else if (same(action, kOfxActionDestroyInstance)) {
+                std::unique_ptr<Session> slot(session(e));
+                if (slot)
+                    (*slot)->dead = true;
+                prop->propSetPointer(propsOf(e), kOfxPropInstanceData, 0, nullptr);
+            }
+#endif
             return kOfxStatOK;
         } else if (same(action, kOfxActionInstanceChanged))
             changed(e, args);
@@ -192,7 +253,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 1, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 2, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

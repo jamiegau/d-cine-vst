@@ -1,5 +1,6 @@
 #pragma once
 #include "Hud.h"
+#include "Scope.h"
 namespace cinema {
 // The host may split the image into independent bands. Only the final reduction
 // draws the panel, so its numbers always describe the complete frame.
@@ -7,8 +8,8 @@ struct Serial {
     template <class Worker> void operator()(Worker &work) const { work(0, 1); }
 };
 template <class Abort, class Schedule = Serial>
-void processFrame(Image src, Image dst, const int *area, Decoder decode, Limits l, int profile, int view,
-                  Abort abortRender, Schedule schedule = {}) {
+Stats processFrame(Image src, Image dst, const int *area, Decoder decode, Limits l, int profile,
+                   int view, Abort abortRender, Schedule schedule = {}, MapBuilder *map = nullptr) {
     Stats stats{l};
     float w = decode.input <= XYZPQ     ? float(encode(65))
               : decode.input == Gamma26 ? 1.f
@@ -19,8 +20,11 @@ void processFrame(Image src, Image dst, const int *area, Decoder decode, Limits 
         auto &part = bands[index];
         part = Stats{l};
         int height = b[3] - b[1];
-        int start = b[1] + height * int(index) / int(count),
-            end = b[1] + height * int(index + 1) / int(count);
+        auto boundary = [&](unsigned i) {
+            return b[1] + (map ? (height * (rows * int(i) / int(count)) + rows - 1) / rows
+                               : height * int(i) / int(count));
+        };
+        int start = boundary(index), end = boundary(index + 1);
         for (int y = start; y < end; y++) {
             if ((y & 63) == 0 && abortRender())
                 return;
@@ -29,10 +33,12 @@ void processFrame(Image src, Image dst, const int *area, Decoder decode, Limits 
                 auto *p = src.contains(x, y) ? src.pixel(x, y) : empty;
                 float Y = 0;
                 bool invalid = false;
-                if (view != 4) {
+                if (view != 4 || map) {
                     Y = decode.luminance(p);
                     invalid = decode.invalid(p);
                     part.push(Y, invalid);
+                    if (map)
+                        map->add((x - b[0]) * columns / (b[2] - b[0]), (y - b[1]) * rows / height, Y, l);
                 }
                 if (x < area[0] || y < area[1] || x >= area[2] || y >= area[3])
                     continue;
@@ -77,5 +83,6 @@ void processFrame(Image src, Image dst, const int *area, Decoder decode, Limits 
         }
         Hud{dst, area, scale}.draw(stats, label, w);
     }
+    return stats;
 }
 } // namespace cinema

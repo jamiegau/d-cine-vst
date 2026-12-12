@@ -1,4 +1,4 @@
-# D-Cine 0.3.1
+# D-Cine 0.4.0
 
 Two VST3 audio effects and one OpenFX video effect for cinema post-production. This is a development build. Use a copy of your timeline for evaluation.
 
@@ -60,7 +60,11 @@ Each channel is M-weighted separately. Ungated energy is summed with front 85 dB
 
 ## Light Budget
 
-On the Resolve Edit page, place an Adjustment Clip above the picture and apply **D-Cine Light Budget** to it. Select the adjustment clip, then open **Inspector → Effects → Open FX**. Set **Display** to **Budget panel** to see the readings directly in the timeline viewer. No additional window is required. Disable the effect before export.
+On the Resolve Edit page, place an Adjustment Clip above the picture and apply **D-Cine Light Budget** to it. Select the adjustment clip, then open **Inspector → Effects → Open FX**. On Mac and Windows click **Open Light Budget Scope**. This switches **Display** to **Pass through**, so the scope can measure without drawing into the image. Play or scrub in Resolve. The floating window starts at up to 1540 × 980 including its frame. Move it to another display or resize it. Linux retains the original Inspector and overlay views.
+
+**Live** follows the last completed render. **All**, **30 sec** and **5 sec** change the visible range. Drag across any graph, click a maximum or use the arrows to inspect history independently of Resolve. Click **Live** to resume following. The graphs show peak pixel luminance, frame mean and the largest percentage of the active limits. Red marks above the plots flag excursions. Suggested trim is a conservative uniform exposure reduction for that frame. The amber map shows highlight demand, or mean luminance when the highlight limit is disabled. Red and blue mark tiles containing at least one pixel above peak or between zero and the black floor. These are risk indicators.
+
+The time labels use OpenFX frame numbers at the nominal non-drop rate. Check the offset against your timeline. Resolve can skip cached frames, render ahead or send frames out of order. Gaps count missing frames between the first and last measurement only. For QC use a fresh full-resolution pass with caching off and verify the range and frame count. **Clear** before replaying a changed grade. Changing input, limits or resolution starts new history. Closing the window ends capture. History retains up to 250,000 unique frames and maps for the last 1,200 renders.
 
 Version 0.3.1 fixes an OpenFX instance creation failure in Resolve. If an older installation shows an empty Inspector, quit Resolve, replace the OpenFX bundle and restart with the launcher. The Inspector and overlay were verified on an adjustment clip during playback in Resolve Studio 21.2 on Apple silicon.
 
