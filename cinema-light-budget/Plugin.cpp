@@ -174,7 +174,12 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
             describe(e);
         else if (same(action, kOfxImageEffectActionDescribeInContext))
             context(e);
-        else if (same(action, kOfxActionInstanceChanged))
+        else if (same(action, kOfxActionCreateInstance) || same(action, kOfxActionDestroyInstance) ||
+                 same(action, kOfxActionUnload)) {
+            // The host owns all parameters. We have no per-instance allocation,
+            // but Resolve treats a default reply at creation as a failed effect.
+            return kOfxStatOK;
+        } else if (same(action, kOfxActionInstanceChanged))
             changed(e, args);
         else if (same(action, kOfxImageEffectActionRender))
             render(e, args);
@@ -187,7 +192,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 0, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 1, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

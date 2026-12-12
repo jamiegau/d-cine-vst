@@ -1,4 +1,4 @@
-# D-Cine 0.3.0
+# D-Cine 0.3.1
 
 Two VST3 audio effects and one OpenFX video effect for cinema post-production. This is a development build. Use a copy of your timeline for evaluation.
 
@@ -59,6 +59,12 @@ Insert after all gain and processing. Choose mono, stereo, 5.1 or 7.1 with side 
 Each channel is M-weighted separately. Ungated energy is summed with front 85 dB, surround 82 dB and LFE 95 dB reference calibration. A −20 dBFS peak sine at 2 kHz on one front channel reads about 85 dB. Use LFE unity or exclusion only if your workflow requires it. The detector follows the [SMPTE RP 2054 frequency table](https://pub.smpte.org/pub/rp2054/rp2054-2010.pdf) and uses the [BS.468 transfer polynomial](https://en.wikipedia.org/wiki/ITU-R_468_noise_weighting) with 6.6 dB at 6.3 kHz. This is an electrical production check. Formal trailer certification requires an appropriate measurement facility.
 
 ## Light Budget
+
+On the Resolve Edit page, place an Adjustment Clip above the picture and apply **D-Cine Light Budget** to it. Select the adjustment clip, then open **Inspector → Effects → Open FX**. Set **Display** to **Budget panel** to see the readings directly in the timeline viewer. No additional window is required. Disable the effect before export.
+
+Version 0.3.1 fixes an OpenFX instance creation failure in Resolve. If an older installation shows an empty Inspector, quit Resolve, replace the OpenFX bundle and restart with the launcher. The Inspector and overlay were verified on an adjustment clip during playback in Resolve Studio 21.2 on Apple silicon.
+
+The input selector describes the signal arriving at the effect. Loading a projector profile changes limits only. A Rec.709 SDR screen recording interpreted as PQ can show spurious peaks of 10,000 nits. For HDR checks, use a known HDR signal or a correctly transformed monitoring copy.
 
 Use the OpenFX filter on an opaque, display-referred image after the intended output transform. A colour-managed timeline may apply its display transform after the node tree. Supply the matching transform explicitly or use a display-referred monitoring timeline. Feeding log, scene-linear or intermediate values to a PQ setting gives misleading readings. Input is full-range float RGBA. Linear modes use the editable nits represented by 1.0. Gamma 2.6 is scaled to 48 nits. XYZ PQ uses Y directly.
 

@@ -186,6 +186,12 @@ int main(int argc, char **argv) {
     call(kOfxActionLoad);
     call(kOfxActionDescribe);
     call(kOfxImageEffectActionDescribeInContext);
+    REQUIRE(e.controls.params.size() == 9);
+    for (auto name :
+         {"profile", "encoding", "view", "peak", "mean", "floor", "diffuse", "extra", "white"})
+        REQUIRE(!e.controls.params.at(name).props.strings.at(kOfxPropLabel).empty());
+    // Resolve requires explicit success for instance creation before any render.
+    REQUIRE(plug->mainEntry(kOfxActionCreateInstance, &e, nullptr, nullptr) == kOfxStatOK);
     auto &src = e.clips.at("Source").props.pixels;
     auto &out = e.clips.at("Output").props.pixels;
     // A 280-nit patch occupies exactly 10 percent of a black PQ frame.
@@ -224,5 +230,7 @@ int main(int argc, char **argv) {
     call(kOfxImageEffectActionRender);
     REQUIRE(out == src);
     std::puts("  Pass-through identical");
+    REQUIRE(plug->mainEntry(kOfxActionDestroyInstance, &e, nullptr, nullptr) == kOfxStatOK);
+    REQUIRE(plug->mainEntry(kOfxActionUnload, nullptr, nullptr, nullptr) == kOfxStatOK);
     dlclose(module);
 }
