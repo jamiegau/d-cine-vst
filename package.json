@@ -1,0 +1,9 @@
+{
+  "name": "d-cine-vst-manual",
+  "version": "0.5.0",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:jamiegau/d-cine-vst",
+  "scripts": { "manual": "node scripts/manual.mjs" },
+  "devDependencies": { "marked": "15.0.12" }
+}

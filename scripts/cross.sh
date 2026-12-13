@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 # macOS with CMake, Ninja and Zig 0.14.1. Invoke from the checkout root.
 set -eu
 zig="${ZIG:-$(command -v zig)}"

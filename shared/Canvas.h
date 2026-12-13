@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #pragma once
 #include "MeterScale.h"
 namespace dcine {

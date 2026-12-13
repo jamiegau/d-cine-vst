@@ -1,4 +1,5 @@
 #!/bin/zsh
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 # Resolve uses the system OpenFX directory on a normal startup.
 if pgrep -x Resolve >/dev/null; then
   echo 'Quit Resolve first so it can rescan OpenFX at launch.'

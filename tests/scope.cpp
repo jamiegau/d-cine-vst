@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "cinema-light-budget/Render.h"
 #include "cinema-light-budget/ScopeView.h"
 #include <cstdlib>

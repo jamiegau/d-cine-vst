@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 # Run the installed Mac VST3s with a stereo video or audio file.
 set -euo pipefail
 input="${1:?Provide a local stereo video or audio file}"
@@ -6,6 +7,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 out="${2:-$root/build/demo/audio}"
 host="$root/build/mac/hostprobe"
 vst="$HOME/Library/Audio/Plug-Ins/VST3"
+[[ ! -d /Library/Audio/Plug-Ins/VST3/DCineUpmix.vst3 ]] || vst=/Library/Audio/Plug-Ins/VST3
 if [[ $(ffprobe -v error -select_streams a:0 -show_entries stream=channels -of csv=p=0 "$input") != 2 ]]; then
     echo "The first audio stream must be stereo" >&2
     exit 1

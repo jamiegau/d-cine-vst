@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 # Standalone Steinberg validator. Uses the Apple Command Line Tools with Ninja.
 set -eu
 sdk=build/deps/vst3sdk

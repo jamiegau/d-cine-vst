@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #pragma once
 // Included inside Editor, on the UI thread.
 Presets library;

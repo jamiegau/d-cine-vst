@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "../shared/WindowsCanvas.h"
 #include "ScopeView.h"
 #include <windows.h>

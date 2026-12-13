@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 # Local, repeatable demo with the installed Mac plugins. No playback or Resolve edits.
 set -euo pipefail
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -14,7 +15,9 @@ if [[ ! -x build/mac/hostprobe || ! -x build/mac/ofxprobe ]]; then
     cmake --build build/mac --target hostprobe ofxprobe
 fi
 vst="$HOME/Library/Audio/Plug-Ins/VST3"
+[[ ! -d /Library/Audio/Plug-Ins/VST3/DCineUpmix.vst3 ]] || vst=/Library/Audio/Plug-Ins/VST3
 ofx="$HOME/Library/OFX/Plugins/DCineLightBudget.ofx.bundle/Contents/MacOS/DCineLightBudget.ofx"
+[[ ! -f "${ofx#"$HOME"}" ]] || ofx="${ofx#"$HOME"}"
 echo '1. Reference tone | 2 kHz, -20 dBFS, left only'
 build/mac/hostprobe "$vst/DCineLeqM.vst3" 6 "$out/Reference.png"
 echo

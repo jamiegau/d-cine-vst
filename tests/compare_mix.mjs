@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 // Send the exact six-channel PCM consumed by hostprobe to the WA player.
 import { createReadStream } from 'node:fs';
 import { resolve } from 'node:path';

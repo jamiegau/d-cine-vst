@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "loudness-meter/LeqM.h"
 #include <cstdio>
 #include <cstdlib>

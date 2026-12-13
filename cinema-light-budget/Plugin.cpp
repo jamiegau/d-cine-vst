@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "Render.h"
 #include "ofxImageEffect.h"
 namespace {
@@ -36,6 +37,8 @@ void describe(Effect e) {
     Props p;
     check(fx->getPropertySet(e, &p));
     prop->propSetString(p, kOfxPropLabel, 0, "D-Cine Light Budget");
+    prop->propSetString(p, kOfxPropPluginDescription, 0,
+                        "Open-source cinema luminance scopes (MIT). https://github.com/jamiegau/d-cine-vst");
     prop->propSetString(p, kOfxImageEffectPluginPropGrouping, 0, "D-Cine");
     prop->propSetString(p, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     prop->propSetString(p, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
@@ -253,7 +256,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 2, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 3, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

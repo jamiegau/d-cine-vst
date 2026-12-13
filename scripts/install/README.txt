@@ -1,0 +1,33 @@
+@NAME@  |  Cine Post Prod Tools
+Open source under MIT. https://github.com/jamiegau/d-cine-vst
+Online manual: https://tools.d-cine.net/s1/cine-post-prod-tools/intro/
+Offline manual: open docs/intro.html in a browser. Markdown is also included.
+
+Close Resolve and audio hosts. Extract the complete ZIP first. Verify its
+SHA-256 against the GitHub release. Keep this folder for removal.
+These builds are unsigned on Windows and ad hoc signed on Apple silicon.
+Only run files from a trusted release and follow your organisation's policy.
+
+macOS on Apple silicon: in Terminal change to this extracted folder and
+run bash Install.command. Supply the administrator password when prompted.
+Windows x64: right-click Install.cmd and choose Run as administrator.
+Linux x64: from this directory run bash Install.sh. sudo is required.
+
+This package uses Install.@EXT@ and Uninstall.@EXT@. Remove an earlier
+version with its own uninstaller first. Back up manual copies and move
+them outside the plugin scan paths to prevent conflicts. Files with
+different contents stop installation. The scripts use system locations.
+See docs/download.md for paths, troubleshooting and manual installation.
+
+Restart Resolve. Check Preferences > System > Audio Plugins and enable
+D-Cine Leq(m) and Stereo Upmix. On Edit, find D-Cine Light Budget under
+Open FX. Open Project Settings > Color Management > Lookup Tables and
+refresh the LUT list. See docs/hdr-light-budget.md BEFORE using the LUT.
+It is for verified 100-nit SDR white already encoded in PQ. Do not apply
+it to an absolute HDR master. Keep the OFX display on Pass through at export.
+
+To remove, quit Resolve and repeat the install instructions substituting
+Uninstall.@EXT@ for Install.@EXT@. Modified files and presets are retained.
+Back up projects using the plugins and LUT before removal. Reopen Resolve
+and refresh the LUT list. Linux uses generic host controls without the
+native plugin panels or floating scope. See docs/download.md for limits.

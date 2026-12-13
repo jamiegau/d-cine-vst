@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 """Exercise the installed Mac meter with the six WA fixtures. No resampling."""
 from array import array
 import json
@@ -10,6 +11,10 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 wa = Path(sys.argv[1]).expanduser()
 plugin = Path.home() / "Library/Audio/Plug-Ins/VST3/DCineLeqM.vst3"
+if len(sys.argv) > 2:
+    plugin = Path(sys.argv[2]).resolve()
+elif Path("/Library/Audio/Plug-Ins/VST3/DCineLeqM.vst3").exists():
+    plugin = Path("/Library/Audio/Plug-Ins/VST3/DCineLeqM.vst3")
 manifest = json.loads((wa / "qa-output/leqm-fft-reference.json").read_text())
 cases = manifest["cases"]
 if len(cases) != 6:

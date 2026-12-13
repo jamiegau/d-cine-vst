@@ -1,20 +1,24 @@
-# D-Cine 0.4.0
+# D-Cine · Cine Post Prod Tools
 
-Two VST3 audio effects and one OpenFX video effect for cinema post-production. This is a development build. Use a copy of your timeline for evaluation.
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.5.0](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.5.0) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+
+Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
+
+| Manual | What you can do |
+| --- | --- |
+| [Intro and Install](docs/intro.md) | Choose the right tool and make a working copy. |
+| [Loudness / Leq(m)](docs/loudness.md) | Measure a whole spot and inspect a rolling 30-second history. |
+| [Stereo Upmix to 5.1](docs/upmix.md) | Route stereo to six channels, audition dialogue and save presets. |
+| [HDR Light Budget](docs/hdr-light-budget.md) | Set up Resolve Color Management, check white and compare display limits. |
+| [Download and uninstall](docs/download.md) | Get Apple silicon, Windows x64 or Linux x64 packages and checksums. |
+
+![Light Budget scope with three time-aligned graphs measured in Resolve](docs/images/scope.webp)
 
 ## Install
 
-Quit the host. Copy each entire bundle, including its Contents directory. Restart the host and search for **D-Cine**.
+Close Resolve, extract the entire [release ZIP](https://github.com/jamiegau/d-cine-vst/releases/latest) and read README.txt. From the extracted directory run `bash Install.command` on Apple silicon or `bash Install.sh` on Linux. On Windows run `Install.cmd` as administrator. Keep the matching Uninstall script. The ZIP also contains the offline manual at `docs/intro.html`. The installers use system directories. For manual copies, platform limitations and troubleshooting see [Download](docs/download.md).
 
-| Platform | DCineLeqM.vst3 and DCineUpmix.vst3 | DCineLightBudget.ofx.bundle |
-| --- | --- | --- |
-| macOS 12+ Apple silicon | `~/Library/Audio/Plug-Ins/VST3/` | `~/Library/OFX/Plugins/` with the launcher below, or `/Library/OFX/Plugins/` system-wide |
-| Windows x64 | `C:\Program Files\Common Files\VST3\` | `C:\Program Files\Common Files\OFX\Plugins\` |
-| Linux x64 | `~/.vst3/` | `/usr/OFX/Plugins/` or a directory on `OFX_PLUGIN_PATH` |
-
-In Resolve, add the VST3 folder in **Preferences → System → Audio Plugins → VST Effects** if it is missing. Restart Resolve. Check that both effects are enabled. Linux uses host-provided parameter controls, so meter visibility depends on host support for read-only output parameters. All audio processing uses 32-bit float buffers.
-
-On macOS, double-click [scripts/resolve.command](scripts/resolve.command) with Resolve closed to load user OpenFX plugins. This sets the search path for that launch only. An ordinary launch on the test Mac only found system-wide OpenFX effects. Local Apple silicon builds have ad hoc signatures and are unnotarized. Windows builds are unsigned.
+The included [48-nit LUT](lut/DCine-PQ-SDR-100-to-Cinema-48.cube) is for a verified SDR cinema path mapped to 100-nit white **already in PQ**. Apply it once upstream of the meter and only where that conversion is needed. Verify before and after with known material. Keep analysis overlays off the deliverable.
 
 ## Editor controls on Mac and Windows
 
@@ -66,7 +70,7 @@ On the Resolve Edit page, place an Adjustment Clip above the picture and apply *
 
 The time labels use OpenFX frame numbers at the nominal non-drop rate. Check the offset against your timeline. Resolve can skip cached frames, render ahead or send frames out of order. Gaps count missing frames between the first and last measurement only. For QC use a fresh full-resolution pass with caching off and verify the range and frame count. **Clear** before replaying a changed grade. Changing input, limits or resolution starts new history. Closing the window ends capture. History retains up to 250,000 unique frames and maps for the last 1,200 renders.
 
-Version 0.3.1 fixes an OpenFX instance creation failure in Resolve. If an older installation shows an empty Inspector, quit Resolve, replace the OpenFX bundle and restart with the launcher. The Inspector and overlay were verified on an adjustment clip during playback in Resolve Studio 21.2 on Apple silicon.
+Version 0.3.1 fixes an OpenFX instance creation failure in Resolve. If an older installation shows an empty Inspector, quit Resolve, replace the OpenFX bundle and restart Resolve. The Inspector and overlay were verified on an adjustment clip during playback in Resolve Studio 21.2 on Apple silicon.
 
 The input selector describes the signal arriving at the effect. Loading a projector profile changes limits only. A Rec.709 SDR screen recording interpreted as PQ can show spurious peaks of 10,000 nits. For HDR checks, use a known HDR signal or a correctly transformed monitoring copy.
 
@@ -91,13 +95,14 @@ The model cannot predict a specific projector’s optical efficiency, steering g
 
 ## Build and verify
 
-Use CMake 3.22+, Git, Ninja and a C++17 compiler. The first configure fetches pinned Steinberg and OpenFX sources under `build/deps`. See [dependency notices](THIRD_PARTY_NOTICES.txt). For Windows use an x64 developer shell. For native Linux use x86-64. Substitute `Windows` or `Linux` for `mac` in the build path and omit Apple-specific switches.
+Use CMake 3.22+, Git, Ninja and a C++17 compiler. Packaging also requires Python 3.9+ and Node 18+ with npm. The first configure fetches pinned Steinberg and OpenFX sources under `build/deps`. See [dependency notices](THIRD_PARTY_NOTICES.txt). For Windows use an x64 developer shell. For native Linux use x86-64. Substitute `Windows` or `Linux` for `mac` in the build path and omit Apple-specific switches.
 
 ```sh
 cmake -G Ninja -S . -B build/mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
 cmake --build build/mac
 ctest --test-dir build/mac --output-on-failure
 scripts/validate-mac.sh
+npm ci --ignore-scripts
 python3 scripts/package.py mac
 ```
 
@@ -107,7 +112,7 @@ The tests cover six sample rates, speaker calibration, ungated integration, sepa
 
 ### Mac command-line demonstration
 
-After installing the bundles in your user folders, run the following from the repository root. The demo uses FFmpeg and FFprobe. With no media argument it uses tones. An optional stereo file runs the Adverts profile and measures its six-channel result.
+After installing the bundles, run the following from the repository root. The demo uses FFmpeg and FFprobe. With no media argument it uses tones. An optional stereo file runs the Adverts profile and measures its six-channel result.
 
 ```sh
 ./scripts/demo.command "/path/to/stereo-video.mp4"
@@ -117,10 +122,22 @@ This runs two local test hosts. The audio host loads the installed VST3s and rea
 
 If Node and the WA player are available, the demonstration also measures the same floating-point upmix through the player's WebAssembly implementation. Set `WA_DCP_PLAYER` to override the default checkout at `~/git/wa-dcp-player`. With its six reference files present, the script additionally compares the installed VST3 with the recorded WebAssembly and FFT measurements. The command-line hosts run independently of Resolve.
 
-### Verification of this build
+### Verification and limitations
 
 On Apple M2 Max, both VST3s passed 47 Steinberg validator tests each. The maximum steady-state deviation from the tabulated M curve was 0.19 dB. The largest difference from the WA reference meter on its six test files was 0.0052 dB. The DSP and image checks passed AddressSanitizer and UndefinedBehaviorSanitizer. The native host verified stereo-to-5.1 and 5.1-to-5.1 output and sample-identical meter pass-through.
 
 In 0.3.0 the Mac host exercised preset protection, saving, recall, replacement, deletion, dial dragging, fine adjustment, double-click reset and both Help views. A simulated hour of alternating 2 kHz tone levels produced 72,000 consecutive rolling measurements. Run `DCINE_LONG_TEST=1 build/mac/long_meter` to repeat it. The standard test suite runs a shorter version. The new editors have been tested in the native Mac test host. Linux continues to use generic host controls without the custom views.
 
-During 0.1.0 testing, Resolve Studio 21.2 loaded the OpenFX effect and recorded both audio plugins as enabled and working. Its scan metadata listed two outputs for the upmixer. In a stereo-source playback test with L/R mapped to the first two channels of a 5.1 clip, both VST3 process callbacks ran inside Fairlight. Resolve stopped responding to scripting and desktop controls during the test. The cause is undetermined. The main bus remained stereo. Six-channel Fairlight export and grading on a calibrated cinema display remain unverified. Windows and Linux binaries were cross-compiled and checked for entry points. They have not been run on those operating systems.
+The Resolve walkthrough uses Studio 21.2 on Apple silicon. Audio editor examples include native Mac test-host captures. An earlier Resolve build of the plugins had an intermittent UI hang during testing. Check your six-channel export by reimporting it. Windows and Linux binaries are cross-compiled. Native testing on those platforms, calibrated theatre playback and independent certification remain outstanding.
+
+## Maintaining the guides and installers
+
+Edit the five Markdown chapters and their screenshots under `docs/`. Run `npm ci --ignore-scripts`, then `npm run manual` to compile offline articles. Packaging adds these articles and images automatically. To refresh the website checkout, run `npm run manual -- /path/to/dcnServices/svelte_webapp`. This exports only the generated manual data and images. The site supplies navigation, layout and the sitemap. Keep release URLs and package versions in step when cutting a release.
+
+Run `python3 tests/archives.py` after packaging to exercise the extracted scripts in a temporary directory. The three-platform test uses Bash, shasum, sha256sum and PowerShell 7 (pwsh). It checks a fresh install, a repeated install, removal, conflicting files and retention of changed or pre-existing files. It never targets system plugin folders.
+
+## Licence and support
+
+D-Cine code, original documentation and the supplied LUT are available under the [MIT licence](LICENSE). Preserve [third-party notices](THIRD_PARTY_NOTICES.txt) when redistributing. Resolve interface imagery and third-party marks remain with their owners. D-Cine is independent of Blackmagic Design, Steinberg, Barco and DCI.
+
+[Report a problem](https://github.com/jamiegau/d-cine-vst/issues) with the host version, OS, plugin build, channel layout or colour settings, and reproducible steps. Keep client media and confidential project data out of public issues.

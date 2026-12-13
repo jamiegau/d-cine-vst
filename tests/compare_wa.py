@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 """Compare the six existing wa-dcp-player noise fixtures without modifying that checkout."""
 import json
 from pathlib import Path

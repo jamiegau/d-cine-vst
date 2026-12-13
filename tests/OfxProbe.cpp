@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 // Minimal single-frame OpenFX host for the D-Cine effect. Uses the public
 // plugin ABI only. No pixel analysis or drawing code is linked into this test.
 #include "ofxImageEffect.h"
