@@ -40,6 +40,10 @@ On **Format**, match the source resolution and frame rate. The example is 2K Fla
 
 If Resolve displays this warning, changing project defaults alone will not change the open timeline. Open the timeline’s **Color** tab. If you deliberately use project-wide settings instead, work in **Project Settings → Color Management** and confirm the timeline inherits them.
 
+![Project Color Management in the test project. The warning above the Color science selector means the Rec.709 project values shown here are overridden](images/project-color.webp)
+
+In this real example **Project Settings** says DaVinci YRGB and Rec.709 (Scene), yet the active timeline uses PQ. Read the warning above Color science before copying any settings. The next table gives the working timeline values.
+
 ## 4. Set up Resolve Color Management
 
 Select **DaVinci YRGB Color Managed**. Clear **Automatic color management**, then select **Custom** in Color processing mode to expose the transform controls. Use combined colour space and gamma selectors for this example. These are the settings read back from the Resolve 21.2 test timeline.
@@ -57,6 +61,20 @@ Select **DaVinci YRGB Color Managed**. Clear **Automatic color management**, the
 | Additional tone or gamut mapping | None for this check | Keep the test path simple and check the actual render. |
 
 Click **Create** or **OK**, then reopen the same timeline’s settings to confirm. A 48-nit working-luminance setting alone did not correct the SDR reference in this test. See the [Resolve manual on SDR reference white](https://documents.blackmagicdesign.com/UserManuals/DaVinciResolveReferenceManual.pdf#page=238) for the 203-nit option.
+
+### Optional check inside Resolve Studio
+
+If the project and timeline disagree, open **Workspace → Console** and select **Py3** if available. With the timeline open, enter these lines one at a time. They read settings without changing the project.
+
+```python
+t = resolve.GetProjectManager().GetCurrentProject().GetCurrentTimeline()
+print(t.GetSetting("colorScienceMode"))
+print(t.GetSetting("colorSpaceTimeline"), t.GetSetting("colorSpaceOutput"))
+print(t.GetSetting("timelineWorkingLuminance"), t.GetSetting("use203NitsReference"))
+print(t.GetSetting("inputDRT"), t.GetSetting("outputDRT"))
+```
+
+The example returned `davinciYRGBColorManagedv2`, then `Rec.2100 ST2084` twice, `1000 0` and `None None`. The zero means that the 203-nit reference is off. These values confirm the active timeline settings. They cannot confirm what the source represents. The next steps check that against a real frame.
 
 ## 5. Assign the input and build the two layers
 
