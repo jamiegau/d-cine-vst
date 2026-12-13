@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "Render.h"
 #include "ofxImageEffect.h"
+#ifdef DCINE_SCOPE
+#include "ofxTimeLine.h"
+#include <thread>
+#endif
 namespace {
 using namespace cinema;
 using Effect = OfxImageEffectHandle;
@@ -37,8 +41,9 @@ void describe(Effect e) {
     Props p;
     check(fx->getPropertySet(e, &p));
     prop->propSetString(p, kOfxPropLabel, 0, "D-Cine Light Budget");
-    prop->propSetString(p, kOfxPropPluginDescription, 0,
-                        "Open-source cinema luminance scopes (MIT). https://github.com/jamiegau/d-cine-vst");
+    prop->propSetString(
+        p, kOfxPropPluginDescription, 0,
+        "Open-source cinema luminance scopes (MIT). https://github.com/jamiegau/d-cine-vst");
     prop->propSetString(p, kOfxImageEffectPluginPropGrouping, 0, "D-Cine");
     prop->propSetString(p, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     prop->propSetString(p, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);
@@ -64,6 +69,33 @@ template <class T> T value(Effect e, const char *key, double t) {
 }
 #ifdef DCINE_SCOPE
 using Session = std::shared_ptr<Feed>;
+OfxTimeLineSuiteV1 *timeline;
+bool validFrame(double t) {
+    // Reject infinite OFX domains, sentinels and malformed host times before rounding.
+    return std::isfinite(t) && std::abs(t) < 1e10;
+}
+void connectClock(Effect e, Props args, const Session &feed) {
+    double t = 0, start = 0, end = 0;
+    if (prop->propGetDouble(args, kOfxPropTime, 0, &t) != kOfxStatOK || !validFrame(t))
+        t = 0;
+    std::optional<Range> range;
+    if (timeline && timeline->getTimeBounds && timeline->getTimeBounds(e, &start, &end) == kOfxStatOK &&
+        validFrame(start) && validFrame(end) && end > start && end - start < 1e8)
+        range = Range{std::llround(start), std::llround(end)};
+    feed->locate(std::llround(t), range);
+    if (timeline && timeline->getTime && !feed->readClock) {
+        // The scope must never seek Resolve. Poll the read-only clock on the same
+        // thread as the Inspector action, including when no render is requested.
+        feed->readClock = [e, owner = std::this_thread::get_id()]() -> std::optional<FrameNo> {
+            double now = 0;
+            if (std::this_thread::get_id() != owner || timeline->getTime(e, &now) != kOfxStatOK ||
+                !validFrame(now))
+                return {};
+            return std::llround(now);
+        };
+    }
+    feed->pollClock();
+}
 Props propsOf(Effect e) {
     Props p;
     check(fx->getPropertySet(e, &p));
@@ -135,10 +167,16 @@ void changed(Effect e, Props args) {
     prop->propGetString(args, kOfxPropName, 0, &key);
     prop->propGetString(args, kOfxPropChangeReason, 0, &reason);
 #ifdef DCINE_SCOPE
+    if (same(reason, kOfxChangeTime)) {
+        double t;
+        if (prop->propGetDouble(args, kOfxPropTime, 0, &t) == kOfxStatOK && validFrame(t))
+            (*session(e))->seek(std::llround(t));
+        return;
+    }
     if (same(reason, kOfxChangeUserEdited) && same(key, "scope")) {
         auto feed = *session(e);
         if (!feed->active.exchange(true)) {
-            feed->take();
+            connectClock(e, args, feed);
             openScope(feed);
         } else
             feed->raise = true;
@@ -186,6 +224,13 @@ void render(Effect e, Props args) {
     int area[4];
     check(prop->propGetDouble(args, kOfxPropTime, 0, &t));
     check(prop->propGetIntN(args, kOfxImageEffectPropRenderWindow, 4, area));
+#ifdef DCINE_SCOPE
+    auto feed = *session(e);
+    if (!validFrame(t))
+        throw OfxStatus(kOfxStatErrValue);
+    const auto frame = std::llround(t);
+    const auto request = feed->active ? feed->begin(frame) : 0;
+#endif
     Frame src, dst;
     src.get(e, "Source", t);
     dst.get(e, "Output", t);
@@ -195,8 +240,7 @@ void render(Effect e, Props args) {
     Limits l{val("peak"), val("mean"), val("floor"), val("diffuse"), val("extra")};
     std::unique_ptr<MapBuilder> map;
 #ifdef DCINE_SCOPE
-    auto feed = *session(e);
-    if (feed->active)
+    if (request)
         map = std::make_unique<MapBuilder>();
 #endif
     auto stats = processFrame(
@@ -210,7 +254,7 @@ void render(Effect e, Props args) {
         if (!(fps > 0 && fps < 1000))
             fps = 24;
         feed->publish(
-            {std::llround(t), fps, w, h, decode.input, profile, decode.white, stats, map->finish(l)});
+            {frame, fps, w, h, decode.input, profile, decode.white, stats, map->finish(l), request});
     }
 #endif
 }
@@ -218,6 +262,9 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
     try {
         Effect e = (Effect)handle;
         if (same(action, kOfxActionLoad)) {
+#ifdef DCINE_SCOPE
+            timeline = (OfxTimeLineSuiteV1 *)host->fetchSuite(host->host, kOfxTimeLineSuite, 1);
+#endif
             threads = (OfxMultiThreadSuiteV1 *)host->fetchSuite(host->host, kOfxMultiThreadSuite, 1);
             fx = (OfxImageEffectSuiteV1 *)host->fetchSuite(host->host, kOfxImageEffectSuite, 1);
             prop = (OfxPropertySuiteV1 *)host->fetchSuite(host->host, kOfxPropertySuite, 1);
@@ -238,7 +285,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
             } else if (same(action, kOfxActionDestroyInstance)) {
                 std::unique_ptr<Session> slot(session(e));
                 if (slot)
-                    (*slot)->dead = true;
+                    (*slot)->disconnect();
                 prop->propSetPointer(propsOf(e), kOfxPropInstanceData, 0, nullptr);
             }
 #endif
@@ -256,7 +303,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 3, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 4, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

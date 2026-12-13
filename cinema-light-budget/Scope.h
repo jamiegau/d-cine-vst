@@ -3,8 +3,12 @@
 #include "Budget.h"
 #include <atomic>
 #include <deque>
+#include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <set>
 #include <vector>
 
 namespace cinema {
@@ -42,6 +46,11 @@ struct MapBuilder {
         return map;
     }
 };
+using FrameNo = long long;
+struct Range {
+    FrameNo first, last;
+    bool contains(FrameNo f) const { return first <= f && f <= last; }
+};
 struct Sample {
     long long frame = 0;
     double fps = 24;
@@ -49,6 +58,7 @@ struct Sample {
     double white = 0;
     Stats stats{};
     std::shared_ptr<TileMap> map;
+    uint64_t request = 0;
     bool compatible(const Sample &b) const {
         auto a = stats.limits, l = b.stats.limits;
         return fps == b.fps && width == b.width && height == b.height && input == b.input &&
@@ -59,21 +69,131 @@ struct Sample {
         return i == 0 ? stats.maximum : i == 1 ? stats.average() : stats.ratio() * 100;
     }
 };
+// The effect owns the timeline. Only its scope UI touches this index.
+struct History {
+    static constexpr size_t capacity = 250000, mapCapacity = 1200;
+    std::map<FrameNo, Sample> samples;
+    std::set<std::pair<double, FrameNo>> ranked[3];
+    std::set<std::pair<uint64_t, FrameNo>> age, maps;
+    size_t over = 0;
+    uint64_t generation = 0;
+    void remove(FrameNo f) {
+        auto it = samples.find(f);
+        if (it == samples.end())
+            return;
+        const auto &s = it->second;
+        for (int i = 0; i < 3; i++)
+            ranked[i].erase({s.value(i), f});
+        over -= s.stats.ratio() > 1.0001;
+        age.erase({s.request, f});
+        maps.erase({s.request, f});
+        samples.erase(it);
+    }
+    bool add(Sample s) {
+        const auto f = s.frame;
+        if (s.request < generation)
+            return false;
+        if (!samples.empty() && !samples.begin()->second.compatible(s)) {
+            // A straggler from the previous setup must not wipe a newer pass.
+            if (s.request < age.rbegin()->first)
+                return false;
+            *this = History{};
+            generation = s.request;
+        }
+        auto old = samples.find(f);
+        if (old != samples.end() && old->second.request >= s.request)
+            return false;
+        remove(f);
+        for (int i = 0; i < 3; i++)
+            ranked[i].insert({s.value(i), f});
+        age.insert({s.request, f});
+        if (s.map)
+            maps.insert({s.request, f});
+        over += s.stats.ratio() > 1.0001;
+        samples.emplace(f, std::move(s));
+        // Evict by use, never by position: reverse playback must work at capacity.
+        if (samples.size() > capacity)
+            remove(age.begin()->second);
+        if (maps.size() > mapCapacity) {
+            samples.at(maps.begin()->second).map.reset();
+            maps.erase(maps.begin());
+        }
+        return true;
+    }
+};
+
 struct Feed {
     std::atomic<bool> active{false}, dead{false}, raise{false};
+    History history;
     std::mutex mutex;
     std::deque<Sample> pending;
+    uint64_t serial = 0, clearedThrough = 0;
+    // Position and coverage are deliberately independent of render completion.
+    struct Position {
+        FrameNo frame = 0;
+        std::optional<Range> bounds;
+        bool fromHost = false;
+    };
+    std::optional<Range> range;
+    std::optional<FrameNo> playhead;
+    FrameNo fallback = 0;
+    std::recursive_mutex lifetime;
+    std::function<std::optional<FrameNo>()> readClock;
+    std::function<void()> stopClock;
+
+    // Called on the host UI thread, never by a worker rendering a frame.
+    void pollClock() {
+        std::lock_guard<std::recursive_mutex> guard(lifetime);
+        if (dead || !active)
+            return;
+        auto now = readClock ? readClock() : std::optional<FrameNo>{};
+        std::lock_guard<std::mutex> lock(mutex);
+        playhead = now;
+    }
+    void disconnect() {
+        std::lock_guard<std::recursive_mutex> guard(lifetime);
+        dead = true;
+        if (stopClock)
+            stopClock();
+    }
+    void seek(FrameNo f) {
+        std::lock_guard<std::mutex> lock(mutex);
+        fallback = f;
+    }
+    void locate(FrameNo f, std::optional<Range> bounds = {}) {
+        std::lock_guard<std::mutex> lock(mutex);
+        fallback = f;
+        range = bounds;
+        playhead.reset();
+    }
+    uint64_t begin(FrameNo f) {
+        std::lock_guard<std::mutex> lock(mutex);
+        fallback = f;
+        return ++serial;
+    }
     void publish(Sample sample) {
         std::lock_guard<std::mutex> lock(mutex);
-        if (pending.size() >= 128)
+        if (sample.request <= clearedThrough)
+            return;
+        // Keep scalar results even if drawing stalls during a fast render.
+        if (pending.size() >= History::capacity)
             pending.pop_front();
+        if (pending.size() >= History::mapCapacity)
+            pending[pending.size() - History::mapCapacity].map.reset();
         pending.push_back(std::move(sample));
     }
-    std::deque<Sample> take() {
+    std::deque<Sample> take(Position &result) {
         std::deque<Sample> out;
         std::lock_guard<std::mutex> lock(mutex);
         pending.swap(out);
+        result = {playhead.value_or(fallback), range, playhead.has_value()};
         return out;
+    }
+    void clear() {
+        std::lock_guard<std::mutex> lock(mutex);
+        clearedThrough = serial;
+        pending.clear();
+        history = History{};
     }
 };
 void openScope(std::shared_ptr<Feed> feed);

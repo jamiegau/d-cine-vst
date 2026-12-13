@@ -4,40 +4,9 @@
 #include "Scope.h"
 #include <cstdio>
 #include <functional>
-#include <map>
-#include <set>
 #include <string>
 
 namespace cinema {
-// UI owns the history. Render threads only enqueue completed frame measurements.
-using FrameNo = long long;
-struct History {
-    std::map<FrameNo, Sample> samples;
-    std::set<std::pair<double, FrameNo>> ranked[3];
-    FrameNo latest = 0;
-    size_t over = 0;
-    void remove(FrameNo f) {
-        auto it = samples.find(f);
-        if (it == samples.end())
-            return;
-        for (int i = 0; i < 3; i++)
-            ranked[i].erase({it->second.value(i), f});
-        over -= it->second.stats.ratio() > 1.0001;
-        samples.erase(it);
-    }
-    void add(Sample s) {
-        if (!samples.empty() && !samples.begin()->second.compatible(s))
-            *this = History{};
-        latest = s.frame;
-        remove(latest);
-        if (samples.size() >= 250000)
-            remove(samples.begin()->first);
-        for (int i = 0; i < 3; i++)
-            ranked[i].insert({s.value(i), latest});
-        over += s.stats.ratio() > 1.0001;
-        samples.emplace(latest, std::move(s));
-    }
-};
 template <class... Args> std::string format(const char *fmt, Args... args) {
     char buf[256];
     std::snprintf(buf, sizeof(buf), fmt, args...);
@@ -57,9 +26,11 @@ struct ScopeView {
     using Point = dcine::Point;
     using Bitmap = std::function<void(int, int, int, int, const uint32_t *)>;
     std::shared_ptr<Feed> feed;
-    History history;
-    std::deque<std::pair<FrameNo, std::weak_ptr<TileMap>>> cache;
-    explicit ScopeView(std::shared_ptr<Feed> f) : feed(std::move(f)) {}
+    History &history;
+    Feed::Position position;
+    explicit ScopeView(std::shared_ptr<Feed> f) : feed(std::move(f)), history(feed->history) {
+        refresh();
+    }
     static constexpr int ink = 0xe5e7ea, dim = 0xaeb3ba, accent = 0xffb960, red = 0xff756f,
                          bg = 0x252629;
     static constexpr int colours[] = {0xffc174, 0x70d2ed, 0xa7d99e};
@@ -67,23 +38,40 @@ struct ScopeView {
     FrameNo cursor = 0, first = 0, last = 1;
     bool live = true, drag = false;
     bool refresh() {
-        auto batch = feed->take();
+        auto previous = cursor;
+        auto source = position.fromHost;
+        auto batch = feed->take(position);
         for (auto &s : batch) {
-            if (!history.samples.empty() && !s.compatible(history.samples.begin()->second))
-                live = true;
-            cache.emplace_back(s.frame, s.map);
-            if (cache.size() > 1200) {
-                auto &old = cache.front();
-                auto it = history.samples.find(old.first);
-                if (it != history.samples.end() && old.second.lock() == it->second.map)
-                    it->second.map.reset();
-                cache.pop_front();
-            }
+            auto generation = history.generation;
             history.add(std::move(s));
-            if (live)
-                cursor = history.latest;
+            if (history.generation != generation) {
+                live = true;
+                drag = false;
+            }
         }
-        return !batch.empty();
+        if (live)
+            cursor = position.frame;
+        return !batch.empty() || previous != cursor || source != position.fromHost;
+    }
+    Range extent() const {
+        auto &m = history.samples;
+        Range r{m.begin()->first, m.rbegin()->first};
+        // Some hosts return source-relative bounds alongside absolute render times.
+        if (position.bounds && position.bounds->contains(r.first) && position.bounds->contains(r.last))
+            r = *position.bounds;
+        return r;
+    }
+    void viewport(double fps) {
+        if (drag)
+            return;
+        auto r = extent();
+        first = std::min(r.first, cursor);
+        last = std::max({r.last, cursor, first + 1});
+        if (zoom) {
+            auto n = std::max(1LL, std::llround(fps * (zoom == 1 ? 30 : 5)) - 1);
+            first = std::clamp(cursor - n / 2, first, std::max(first, last - n));
+            last = first + n;
+        }
     }
     void step(int d) {
         auto &m = history.samples;
@@ -112,7 +100,7 @@ struct ScopeView {
         if (y >= 14 && y < 48) {
             if (x >= 214 && x < 289) {
                 live = true;
-                cursor = history.latest;
+                cursor = position.frame;
             }
             if (x >= 301 && x < 338)
                 step(-1);
@@ -121,9 +109,8 @@ struct ScopeView {
             if (x >= 400 && x < 640)
                 zoom = (x - 400) / 80;
             if (x >= 656 && x < 733) {
-                feed->take();
-                history = History{};
-                cache.clear();
+                feed->clear();
+                cursor = position.frame;
                 live = true;
             }
         } else if (!history.samples.empty() && y >= 68 && y < 68 + rowHeight * 3) {
@@ -176,21 +163,18 @@ struct ScopeView {
         }
         g.text(758, 22, 13, dim, name.c_str(), true);
         g.text(w - 213, 19, 17, live ? ink : accent,
-               format("%s   %s", live ? "TC" : "Review", timeLabel(cursor, ref.fps).c_str()).c_str(),
+               format("%s   %s",
+                      !live               ? "Review"
+                      : position.fromHost ? "TC"
+                                          : "Render",
+                      timeLabel(cursor, ref.fps).c_str())
+                   .c_str(),
                true);
         rowHeight = (h - 160) / 3;
         int mapW = std::min(w / 4, (rowHeight - 62) * 16 / 9), mapH = mapW * 9 / 16;
         int mx = w - mapW - 20;
         right = mx - 54;
-        if (!drag) {
-            first = m.begin()->first;
-            last = std::max(first + 1, m.rbegin()->first);
-            if (zoom) {
-                auto n = std::max(1LL, std::llround(ref.fps * (zoom == 1 ? 30 : 5)) - 1);
-                first = std::max(first, live ? cursor - n : cursor - n / 2);
-                last = first + n;
-            }
-        }
+        viewport(ref.fps);
         auto xpos = [&](FrameNo f) {
             return left + double(f - first) * (right - left) / (last - first);
         };
@@ -308,10 +292,13 @@ struct ScopeView {
             }
         }
         g.roundBox(17, h - 85, w - 34, 43, 6, 0x1a1c1f);
-        auto missing = m.rbegin()->first - m.begin()->first + 1 - FrameNo(m.size());
+        auto range = extent();
+        auto missing = range.last - range.first + 1 - FrameNo(m.size());
         std::string status = format("%zu frame%s analysed    /    %lld missing    /    %zu over limit",
                                     m.size(), m.size() == 1 ? "" : "s", missing, history.over);
         g.text(31, h - 72, 14, history.over ? red : ink, status.c_str(), true);
+        if (!s)
+            g.text(496, h - 72, 13, accent, "Frame not analysed");
         if (s) {
             auto &a = s->stats;
             std::string shares = format("Peak %.1f%%     Average %.1f%%", 100 * a.maximum / l.peak,
@@ -325,7 +312,10 @@ struct ScopeView {
             g.text(496, h - 72, 13, a.ratio() > 1.0001 || a.bad ? red : dim, shares.c_str());
         }
         g.text(20, h - 30, 13, dim,
-               "Drag a graph to review. Live follows rendered frames. Clear after grading changes.");
+               !live ? "Review paused. Click LIVE to follow the timeline."
+               : position.fromHost
+                   ? "Following timeline. Drag to review. Blank frames have no measurement."
+                   : "Following render requests. Cached frames may skip the effect.");
         g.text(w - 362, h - 30, 13, dim,
                format("OFX %lld  /  %.5g fps NDF  /  %d x %d", cursor, ref.fps, ref.width, ref.height)
                    .c_str());

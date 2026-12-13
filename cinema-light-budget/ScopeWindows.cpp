@@ -4,6 +4,47 @@
 #include <windows.h>
 namespace cinema {
 namespace {
+// The floating panel has its own message loop. A message-only window on the
+// Inspector thread samples the OFX timeline without calling Resolve from that loop.
+std::mutex clockMutex;
+std::map<HWND, std::weak_ptr<Feed>> clocks;
+void CALLBACK tick(HWND hwnd, UINT, UINT_PTR, DWORD) {
+    std::shared_ptr<Feed> feed;
+    {
+        std::lock_guard<std::mutex> lock(clockMutex);
+        auto it = clocks.find(hwnd);
+        if (it != clocks.end())
+            feed = it->second.lock();
+    }
+    if (feed && feed->active)
+        feed->pollClock();
+}
+void startClock(const std::shared_ptr<Feed> &feed) {
+    if (!feed->readClock || feed->stopClock)
+        return;
+    auto hwnd = CreateWindowExW(0, L"STATIC", L"", 0, 0, 0, 0, 0, HWND_MESSAGE, nullptr,
+                                GetModuleHandleW(nullptr), nullptr);
+    if (!hwnd || !SetTimer(hwnd, 1, 33, tick)) {
+        if (hwnd)
+            DestroyWindow(hwnd);
+        feed->readClock = {};
+        feed->pollClock();
+        return;
+    }
+    {
+        std::lock_guard<std::mutex> lock(clockMutex);
+        clocks[hwnd] = feed;
+    }
+    feed->stopClock = [hwnd] {
+        {
+            std::lock_guard<std::mutex> lock(clockMutex);
+            clocks.erase(hwnd);
+        }
+        KillTimer(hwnd, 1);
+        if (!DestroyWindow(hwnd))
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    };
+}
 LRESULT CALLBACK procedure(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     auto v = reinterpret_cast<ScopeView *>(GetWindowLongPtrW(window, GWLP_USERDATA));
     if (!v)
@@ -131,6 +172,7 @@ void openScope(std::shared_ptr<Feed> feed) {
         feed->active = false;
         return;
     }
+    startClock(feed);
     auto start = new Start{feed, module, GetActiveWindow()};
     auto thread = CreateThread(nullptr, 0, launch, start, 0, nullptr);
     if (thread)

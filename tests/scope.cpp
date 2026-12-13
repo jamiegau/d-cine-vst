@@ -41,25 +41,108 @@ int main() {
     EXPECT(*tiles == *other->finish(l));
     auto feed = std::make_shared<Feed>();
     ScopeView view(feed);
+    auto record = [&](Sample sample) {
+        sample.request = feed->begin(sample.frame);
+        feed->publish(std::move(sample));
+    };
     Sample s{13, 24, w, h, Linear2020, 0, 100, stats, tiles};
-    feed->publish(s);
+    record(s);
     s.frame = 11;
     s.stats = Stats{l};
     s.stats.push(20, false);
-    feed->publish(s);
+    record(s);
     EXPECT(view.refresh() && view.history.samples.size() == 2 && view.history.over == 1);
     EXPECT(view.history.ranked[0].rbegin()->second == 13);
     view.step(1);
     EXPECT(view.cursor == 13 && !view.live);
     s.frame = 13;
-    feed->publish(s);
+    record(s);
     view.refresh();
     EXPECT(view.history.over == 0 && view.history.samples.size() == 2);
     EXPECT(view.history.ranked[0].rbegin()->first == 20);
-    s.stats.limits = profiles[1];
+    // Review stays pinned until Live is pressed.
+    feed->active = true;
+    feed->locate(11, Range{0, 999});
+    std::optional<FrameNo> host = 12;
+    feed->readClock = [&] { return host; };
+    auto seek = [&](FrameNo frame) {
+        host = frame;
+        feed->pollClock();
+        view.refresh();
+    };
+    seek(12);
+    EXPECT(view.cursor == 13 && !view.live);
+    view.down(238, 20);
+    EXPECT(view.cursor == 12 && !view.history.samples.count(12));
+    view.viewport(24);
+    EXPECT(view.first == 0 && view.last == 999);
+    for (auto f : {13, 12, 11, 650, 438, 11}) {
+        seek(f);
+        EXPECT(view.cursor == f && view.history.samples.size() == 2);
+    }
+    view.zoom = 2;
+    seek(400);
+    view.viewport(24);
+    EXPECT(view.first == 341 && view.last == 460);
+    seek(999);
+    view.viewport(24);
+    EXPECT(view.first == 880 && view.last == 999);
+    seek(11);
+    view.viewport(24);
+    EXPECT(view.first == 0 && view.last == 119);
+    // Revisit 13 twice. The older result arrives late and must not win.
+    auto stale = s;
+    stale.request = feed->begin(13);
+    stale.stats.push(330);
+    s.stats = Stats{l};
+    s.stats.push(42);
+    record(s);
+    feed->publish(stale);
+    view.refresh();
+    EXPECT(view.cursor == 11 && view.history.over == 0);
+    EXPECT(view.history.samples.at(11).value(0) == 20 && view.history.samples.at(13).value(0) == 42);
+    EXPECT(view.history.ranked[0].size() == 2 && view.history.ranked[0].rbegin()->first == 42);
+    // A host can supply source-relative bounds alongside absolute render frames.
+    feed->locate(11, Range{0, 9});
+    view.refresh();
+    EXPECT(view.extent().first == 11 && view.extent().last == 13);
+    // No timeline suite: preserve request order even with reversed completions.
+    host.reset();
+    feed->pollClock();
+    s.frame = 100;
+    s.request = feed->begin(100);
+    stale.frame = 99;
+    stale.request = feed->begin(99);
+    feed->publish(stale);
     feed->publish(s);
     view.refresh();
-    EXPECT(view.history.samples.size() == 1 && view.live);
+    EXPECT(view.cursor == 99 && !view.position.fromHost && view.history.over == 1);
+    feed->seek(11);
+    ScopeView reopened(feed);
+    EXPECT(reopened.cursor == 11 && reopened.history.samples.size() == 4);
+    EXPECT(reopened.history.samples.at(13).value(0) == 42);
+    // Clear must also invalidate renders that are still running.
+    s.request = feed->begin(s.frame);
+    view.down(690, 20);
+    feed->publish(s);
+    view.refresh();
+    EXPECT(view.history.samples.empty());
+    // More than the old pending limit without a UI refresh. No silent holes.
+    for (int i = 1500; i >= 1; --i) {
+        s.frame = i;
+        record(s);
+    }
+    view.refresh();
+    EXPECT(view.cursor == 1 && view.history.samples.size() == 1500);
+    EXPECT(view.history.maps.size() == 1200 && !view.history.samples.at(1500).map);
+    EXPECT(view.history.samples.at(1).map && view.history.samples.at(1500).value(0) == 42);
+    stale.request = feed->begin(99);
+    s.stats.limits = profiles[1];
+    record(s);
+    view.refresh();
+    feed->publish(stale);
+    view.refresh();
+    EXPECT(view.history.samples.size() == 1 && view.live && view.history.samples.count(1));
     view.down(690, 20);
     EXPECT(view.history.samples.empty());
 }

@@ -1,23 +1,29 @@
 # Download
 
-Version 0.5.0 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, install and removal scripts, licences and illustrated offline HTML and Markdown guides. Download one complete ZIP. The GitHub source archives contain code for developers.
+Version 0.6.0 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, install and removal scripts, licences and illustrated offline HTML and Markdown guides. Download one complete ZIP. The GitHub source archives contain code for developers.
+
+### What changed in 0.6.0
+
+On Mac and Windows the Light Budget scope remembers measurements by timecode while the effect instance lives. It follows the host timeline when available and falls back to render requests and time notifications. [See reverse playback and gaps](hdr-light-budget.md). The native Mac window was tested with a simulated OpenFX timeline. Resolve-specific clock behaviour still needs confirmation.
+
+Upgrading from 0.5.0? Close Resolve and run the old package’s uninstaller before installing 0.6.0. If you need the old scripts, download your platform from the [0.5.0 release](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.5.0).
 
 ## Choose your computer
 
 | Release | Architecture | Interface |
 | --- | --- | --- |
-| [Download Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.5.0/D-Cine-0.5.0-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Native editors and scope. Run Resolve natively. |
-| [Download Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.5.0/D-Cine-0.5.0-Windows-x64.zip) | 64-bit x86 PC | Native editors and scope built for Windows. |
-| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.5.0/D-Cine-0.5.0-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
+| [Download Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/D-Cine-0.6.0-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Native editors and scope. Run Resolve natively. |
+| [Download Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/D-Cine-0.6.0-Windows-x64.zip) | 64-bit x86 PC | Native editors and scope built for Windows. |
+| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/D-Cine-0.6.0-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
 
-[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.5.0/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.5.0) · [MIT source](https://github.com/jamiegau/d-cine-vst)
+[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.0) · [MIT source](https://github.com/jamiegau/d-cine-vst)
 
 Mac builds use ad hoc signatures and are unnotarised. Windows binaries are unsigned. Windows and Linux were cross-compiled. Installer logic was exercised in temporary directories on Mac. Native Resolve operation on Windows and Linux still requires verification. Linux meter visibility depends on whether the host displays read-only VST3 parameters. Test with a copy before production use.
 
 ## Prepare to install
 
 1. Save your project, exit Resolve and close other audio or video hosts.
-2. Compare your ZIP with the checksums above. In the download directory use `shasum -a 256 D-Cine-0.5.0-macOS-arm64.zip` on Mac, `Get-FileHash .\D-Cine-0.5.0-Windows-x64.zip` in Windows PowerShell or `sha256sum D-Cine-0.5.0-Linux-x64.zip` on Linux. If the strings differ, stop.
+2. Compare your ZIP with the checksums above. In the download directory use `shasum -a 256 D-Cine-0.6.0-macOS-arm64.zip` on Mac, `Get-FileHash .\D-Cine-0.6.0-Windows-x64.zip` in Windows PowerShell or `sha256sum D-Cine-0.6.0-Linux-x64.zip` on Linux. If the strings differ, stop.
 3. Extract the entire folder to a local drive. Keep **plugins**, **lut** and the deployment script together. Close any preview of the archive.
 4. Upgrading? Uninstall the older version with its own scripts first. Move manual installations, including per-user duplicates, to a backup outside scanned folders. Personal presets can stay.
 

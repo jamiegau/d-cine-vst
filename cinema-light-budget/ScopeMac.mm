@@ -38,6 +38,7 @@ static NSMutableSet<NSWindow *> *windows;
     }
     if (model->feed->raise.exchange(false))
         [self.window makeKeyAndOrderFront:nil];
+    model->feed->pollClock();
     if (model->refresh())
         self.needsDisplay = YES;
 }

@@ -8,7 +8,7 @@ A stereo advert arrives with a voice-over, music and a hard cut to a bright end 
 | --- | --- | --- |
 | A stereo commercial | [Stereo Upmix to 5.1](upmix.md) | Put common dialogue in the centre, listen to the surrounds and check all six outputs. |
 | A finished mix | [Loudness / Leq(m)](loudness.md) | Measure the exact programme once from head to tail, including intended silence. |
-| A cinema master or a DCP for an HDR show | [HDR Light Budget](hdr-light-budget.md) | Verify how Resolve maps white, then check frame average, highlights and peaks over time. |
+| A cinema master or a DCP for an HDR show | [HDR Light Budget](hdr-light-budget.md) | Verify white, then follow the playhead in either direction and revisit stored frame readings. |
 
 The audio tools are **VST3** effects in Fairlight. Light Budget is an **OpenFX** video effect on Edit or Color. The tools do not create a DCP, set HDR package metadata, certify a mix or control a projector.
 

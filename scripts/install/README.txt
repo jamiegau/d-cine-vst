@@ -26,6 +26,12 @@ refresh the LUT list. See docs/hdr-light-budget.md BEFORE using the LUT.
 It is for verified 100-nit SDR white already encoded in PQ. Do not apply
 it to an absolute HDR master. Keep the OFX display on Pass through at export.
 
+Light Budget on Mac and Windows: leave LIVE enabled to follow the playhead.
+TC uses the host timeline clock. Render follows host requests if the clock
+is unavailable. A seek recalls a stored reading. Only rendered frames are
+updated. Reopening the scope on the same instance keeps history in memory.
+See docs/hdr-light-budget.html for the illustrated reverse playback example.
+
 To remove, quit Resolve and repeat the install instructions substituting
 Uninstall.@EXT@ for Install.@EXT@. Modified files and presets are retained.
 Back up projects using the plugins and LUT before removal. Reopen Resolve

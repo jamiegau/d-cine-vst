@@ -122,13 +122,46 @@ On Mac and Windows click **Open Light Budget Scope** in the Inspector. The windo
 
 ![The three time-aligned traces in Resolve. The footer shows 721 frames analysed, zero missing and zero over limit](images/scope.webp)
 
-- **Live** follows the latest completed render. Click **All**, **30 sec** or **5 sec** to change the visible interval.
-- Drag on a graph, click a maximum or use the arrows to review a captured frame. The scope cursor is independent of the Resolve playhead. Cue the corresponding frame in Resolve to grade it. Click Live to follow again.
+### Follow the timeline
+
+Leave **Live** highlighted. Time runs from left to right. Forward playback moves the white line right. Reverse playback moves it left. A jump relocates the line directly to that time on all three plots. The graph keeps its measurements on both sides of the cursor. Each timecode has one reading. The count is the number of distinct frames measured.
+
+- **All** fits the host’s reported timeline range when available and consistent with the measured frames. Otherwise it fits the observed range, expanding as you visit new times.
+- **30 sec** and **5 sec** show detail around the cursor. The visible interval moves with you and stops scrolling at the ends where possible.
+- **TC** means the plugin is reading the [OpenFX timeline clock](https://openfx.readthedocs.io/en/latest/Reference/suites/ofxTimeLineSuiteReference.html). A cached frame can recall its stored reading without a new render. **Render** means the host clock is unavailable. The cursor then follows frame requests or host time notifications. A cached seek with neither event cannot move it.
+- Drag a graph, click a maximum or use the arrows to enter **Review**. This holds the scope cursor independently while new measurements continue. The arrows step between recorded frames. Click **Live** to return to the host position. The scope never moves Resolve’s playhead.
+
+### Try a backwards jump
+
+These three captures show the actual Mac scope in an OpenFX test host. In a five-second test at 24 fps, 96 frames were analysed and 24 were deliberately skipped. The host changed its playhead three times without requesting any new pixels.
+
+1. Start at **01:00:03:18**. The scope recalls the stored peak of 147.26 nits. Frames earlier and later remain visible.
+
+![Cursor in the second measured section at 01:00:03:18. The footer reports 96 measured frames](images/timeline-late.webp)
+
+2. Jump backwards to **01:00:02:12**. The line lands in the empty second. Dashes and **Frame not analysed** mean no measurement is available. A blank is different from measured black. The graph never fills a gap with made-up values.
+
+![Cursor in an unmeasured gap at 01:00:02:12. All three readouts are blank](images/timeline-gap.webp)
+
+3. Move back to **01:00:00:21**. The first section returns a stored 162.91-nit peak. The later section still contains its original measurements.
+
+![The earlier frame recalled at 01:00:00:21. Both sections are intact](images/timeline-early.webp)
+
+### Recalculate just one shot
+
+Change a shot on V1, leave the same V2 scope open and replay the affected range. A new full frame replaces just that timecode, including the maps. Maxima and the number of frames over limit are recalculated from the current readings. Seeking alone leaves the measurements unchanged. On a cache hit the old reading can remain until Resolve actually renders that frame again. If needed, disable render caching for the review pass.
+
+Resolve may render ahead or out of order. Each of those renders updates its own timecode. With **TC** active the cursor stays with the playhead. The scope cannot distinguish a deliberate playback render from a host background render.
+
+### Read and retain the results
+
 - **Peak luminance** is the brightest pixel. **Frame average** is linear luminance averaged across the frame. **Budget used** is the largest of the active peak, average and highlight percentages. Red marks identify excursions.
 - **Light budget map** shows where highlight demand occurs, or average light when that allowance is disabled. **Clipping risk** and **Shadow crush risk** flag tiles with a pixel above the peak or between zero and the active black floor. Inspect the full-resolution image before adjusting a grade.
-- **Clear** discards old measurements. Clear after changing a grade or LUT. Changing limits, input or resolution starts new history. Closing the scope stops capture. History holds up to 250,000 distinct frames and maps for the last 1,200 renders.
+- **Clear** discards all readings and ignores results from frames already in progress. Use it for a fresh pass after a timeline edit, global grade or LUT change. If a shot moves, the old values stay at the old timecodes until refreshed.
+- Closing the scope stops capture. Reopen **the same effect instance** to resume with its stored history. History lives in memory. Removing the effect, host recreation of the instance or reopening a project can discard it. It is not embedded in the project file.
+- Changing the input interpretation, limits, frame rate or resolution starts a new history on the next complete render. Up to 250,000 frame readings are retained. Maps cover up to 1,200 recently measured distinct frames. If the map has expired, **Replay to refresh maps** appears alongside the retained numbers.
 
-The example reached a maximum peak of **49.40 nits** and a maximum frame average of **19.54 nits**. Those maxima can occur on different frames. At the indicated point, 19.54 divided by the 48-nit mean allowance is **40.7%**. A small excursion above the nominal SDR white can be real. Look at source Y, scaling and colour conversion before deciding to trim it.
+The 721-frame Resolve example at the start of this section reached a maximum peak of **49.40 nits** and a maximum frame average of **19.54 nits**. Those maxima can occur on different frames. At the indicated point, 19.54 divided by the 48-nit mean allowance is **40.7%**. A small excursion above the nominal SDR white can be real. Look at source Y, scaling and colour conversion before deciding to trim it.
 
 ## 9. Compare projection and LED
 
@@ -151,6 +184,8 @@ For a 300-nit-class direct-view check choose **DCI HDR / LED 299.6**. Keep the i
 
 | Symptom | Check first |
 | --- | --- |
+| Cursor stays put while playing | Click **Live** to exit Review. If the label says Render, disable caching and play the affected section. Check that the adjustment clip covers it. |
+| An old value remains after grading | Replay that shot at full resolution with a fresh render. Clear and remeasure the full timeline for final QC. |
 | No numbers on screen | Pass through is clean by design. Open the scope or select Budget panel. Check V2 coverage and effect enable. |
 | Empty Inspector | Select the applied clip, open Effects → Open FX and expand the effect. Remove obsolete installations and restart Resolve. |
 | Still near 100 after the LUT | Verify V1 selection, Clip mode, the enabled node, the 203-nit option and the active timeline override. Clear cached renders. |
@@ -160,7 +195,7 @@ For a 300-nit-class direct-view check choose **DCI HDR / LED 299.6**. Keep the i
 
 **Limits** marks over-peak pixels red, nonzero sub-floor pixels blue and invalid input magenta. Invalid inputs include negative or nonfinite values and PQ above unity. **False colour** adds amber above diffuse white, green midtones and dark grey shadows. **Safe trim** suggests a global exposure reduction for upper limits. It does not change the image. A local grade may preserve shadows better.
 
-For the final pass disable render caching and proxies, set full resolution, clear history and play the entire range. Resolve can render ahead, skip cached frames and request frames out of order. Check both ends and the distinct frame count. Zero missing only covers the measured interval. In the 721-frame example, one pass missed eight frames. Revisiting those frames filled the gaps. The time ruler uses OpenFX frame numbers at nominal non-drop rate. Check the offset against Resolve.
+For the final pass disable render caching and proxies, set full resolution, clear history and play the entire range. Resolve can render ahead, skip cached frames and request frames out of order. Check both ends and the distinct frame count. The missing count covers the reported range when available, otherwise only the interval between the first and last measured frames. Zero missing alone cannot prove that the entire delivery was checked. In the 721-frame example, one pass missed eight frames. Revisiting those frames filled the gaps. The time ruler uses OpenFX frame numbers at nominal non-drop rate. Check the offset against Resolve.
 
 **Before export, bypass Light Budget or select Pass through.** Overlays are rendered into the picture. Decide separately whether the V1 correction belongs in the intended master or only in the monitoring copy. Recheck the exported master and review the finished package on the intended playback system.
 

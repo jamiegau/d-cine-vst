@@ -1,7 +1,25 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
-// Minimal single-frame OpenFX host for the D-Cine effect. Uses the public
-// plugin ABI only. No pixel analysis or drawing code is linked into this test.
+// Minimal OpenFX host. The default and native window probes load the built bundle.
+// TEST_TIMELINE links the effect to a headless scope for internal assertions.
 #include "ofxImageEffect.h"
+#ifdef TEST_NATIVE_SCOPE
+void startApp();
+void pumpScope();
+bool captureScope(const char *name, double fraction);
+#endif
+#if defined(TEST_TIMELINE) || defined(TEST_NATIVE_SCOPE)
+#include "ofxTimeLine.h"
+#ifdef TEST_TIMELINE
+#include "cinema-light-budget/ScopeView.h"
+static std::unique_ptr<cinema::ScopeView> scope;
+void cinema::openScope(std::shared_ptr<Feed> feed) {
+    scope = std::make_unique<ScopeView>(feed);
+}
+extern "C" OfxPlugin *OfxGetPlugin(int);
+#endif
+static OfxTimeLineSuiteV1 clockSuite{};
+static double playhead = 86400;
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -20,7 +38,11 @@
             std::exit(1);                                                                               \
         }                                                                                               \
     } while (false)
+#ifdef TEST_NATIVE_SCOPE
+constexpr int w = 320, h = 180;
+#else
 constexpr int w = 1280, h = 720;
+#endif
 struct OfxPropertySetStruct {
     void *instance = nullptr;
     bool choice = false;
@@ -51,6 +73,10 @@ OfxParameterSuiteV1 params{};
 const void *suites(Props, const char *name, int v) {
     if (v != 1)
         return nullptr;
+#if defined(TEST_TIMELINE) || defined(TEST_NATIVE_SCOPE)
+    if (!strcmp(name, kOfxTimeLineSuite))
+        return &clockSuite;
+#endif
     if (!strcmp(name, kOfxPropertySuite))
         return &properties;
     if (!strcmp(name, kOfxImageEffectSuite))
@@ -131,9 +157,13 @@ void setup() {
         *v = p->strings.at(key).data();
         return 0;
     };
-    properties.propGetDouble = [](Props, const char *key, int, double *v) {
+    properties.propGetDouble = [](Props p, const char *key, int, double *v) {
+        if (!strcmp(key, kOfxImageEffectPropFrameRate)) {
+            *v = 24;
+            return 0;
+        }
         REQUIRE(!strcmp(key, kOfxPropTime));
-        *v = 0;
+        *v = p->number;
         return 0;
     };
     properties.propGetInt = [](Props, const char *key, int, int *v) {
@@ -176,6 +206,27 @@ void setup() {
     params.paramSetValue = set;
 }
 int main(int argc, char **argv) {
+#ifdef TEST_NATIVE_SCOPE
+    startApp();
+#endif
+#if defined(TEST_TIMELINE) || defined(TEST_NATIVE_SCOPE)
+    clockSuite.getTimeBounds = [](void *, double *first, double *last) {
+        *first = 86400;
+#ifdef TEST_NATIVE_SCOPE
+        *last = 86519;
+#else
+        *last = 87119;
+#endif
+        return kOfxStatOK;
+    };
+    clockSuite.getTime = [](void *, double *t) {
+        *t = playhead;
+        return kOfxStatOK;
+    };
+#endif
+#ifdef TEST_TIMELINE
+    auto *plug = OfxGetPlugin(0);
+#else
     REQUIRE(argc == 2);
     void *module = dlopen(argv[1], RTLD_LOCAL | RTLD_NOW);
     if (!module)
@@ -184,6 +235,7 @@ int main(int argc, char **argv) {
     auto lookup = reinterpret_cast<OfxPlugin *(*)(int)>(dlsym(module, "OfxGetPlugin"));
     REQUIRE(lookup);
     auto *plug = lookup(0);
+#endif
     REQUIRE(plug && !strcmp(plug->pluginIdentifier, "audio.dcine.lightbudget"));
     OfxImageEffectStruct e;
     OfxPropertySetStruct args;
@@ -204,6 +256,37 @@ int main(int argc, char **argv) {
     REQUIRE(plug->mainEntry(kOfxActionCreateInstance, &e, nullptr, nullptr) == kOfxStatOK);
     auto &src = e.clips.at("Source").props.pixels;
     auto &out = e.clips.at("Output").props.pixels;
+#ifdef TEST_NATIVE_SCOPE
+    args.strings[kOfxPropName] = "scope";
+    args.strings[kOfxPropChangeReason] = kOfxChangeUserEdited;
+    args.number = playhead;
+    call(kOfxActionInstanceChanged);
+    set(&e.controls.params.at("encoding"), 3); // linear Rec.2020, unity = 100 nits
+    for (int f = 0; f < 120; ++f) {
+        if (f >= 48 && f < 72)
+            continue;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                auto p = &src[4 * (y * w + x)];
+                double r = std::hypot(x - (60 + 1.6 * f), y - h / 2);
+                p[0] = p[1] = p[2] = float(.06 + (.9 + .65 * std::sin(f * .11) + f * .009) *
+                                                     std::exp(-r * r / (900 + f * 8)));
+                p[3] = 1;
+            }
+        }
+        args.number = 86400 + f;
+        call(kOfxImageEffectActionRender);
+        REQUIRE(out == src);
+    }
+    // Three playhead moves, zero renders. The middle one lands in an unanalysed gap.
+    pumpScope(); // Let the asynchronous window creation register its timer.
+    playhead = 86490;
+    REQUIRE(captureScope("timeline-late.png", 90. / 119));
+    playhead = 86460;
+    REQUIRE(captureScope("timeline-gap.png", 60. / 119));
+    playhead = 86421;
+    REQUIRE(captureScope("timeline-early.png", 21. / 119));
+#else
     // A 280-nit patch occupies exactly 10 percent of a black PQ frame.
     double v = std::pow(.028, 2610. / 16384.);
     float code = std::pow((3424. / 4096 + 2413. / 128 * v) / (1 + 2392. / 128 * v), 2523. / 32);
@@ -215,6 +298,42 @@ int main(int argc, char **argv) {
         }
     std::printf("%s   10%% patch at 280 nits, mean 28 nits\n",
                 e.props.strings.at(kOfxPropLabel).c_str());
+#ifdef TEST_TIMELINE
+    args.strings[kOfxPropName] = "scope";
+    args.strings[kOfxPropChangeReason] = kOfxChangeUserEdited;
+    args.number = playhead;
+    call(kOfxActionInstanceChanged);
+    REQUIRE(scope && scope->cursor == 86400);
+    auto request = [&](int frame) {
+        args.number = frame;
+        call(kOfxImageEffectActionRender);
+        REQUIRE(out == src);
+        scope->refresh();
+    };
+    request(86400);
+    request(86401);
+    request(86700);
+    scope->viewport(24);
+    REQUIRE(scope->first == 86400 && scope->last == 87119 && scope->cursor == 86400);
+    for (int t : {86700, 86402, 86401, 86400}) {
+        playhead = t;
+        scope->feed->pollClock();
+        scope->refresh();
+        REQUIRE(scope->cursor == t && scope->history.samples.size() == 3);
+        std::printf("  %s   %s   %zu stored frames\n", cinema::timeLabel(t, 24).c_str(),
+                    scope->history.samples.count(t) ? "measured" : "gap", scope->history.samples.size());
+    }
+    std::fill(src.begin(), src.end(), 0);
+    request(86401);
+    REQUIRE(scope->history.samples.at(86401).value(0) == 0);
+    REQUIRE(scope->history.samples.at(86400).value(0) > 279);
+    REQUIRE(scope->history.samples.at(86700).value(0) > 279);
+    REQUIRE(scope->history.over == 2 && scope->cursor == 86400);
+    scope->feed->active = false;
+    scope.reset();
+    call(kOfxActionInstanceChanged);
+    REQUIRE(scope && scope->history.samples.size() == 3);
+#else
     auto render = [&](const char *name, bool over) {
         call(kOfxImageEffectActionRender);
         // Validate the rendered panel's red/green status bar and the unchanged patch.
@@ -244,7 +363,17 @@ int main(int argc, char **argv) {
     call(kOfxImageEffectActionRender);
     REQUIRE(out == src);
     std::puts("  Pass-through identical");
+#endif
+#endif
     REQUIRE(plug->mainEntry(kOfxActionDestroyInstance, &e, nullptr, nullptr) == kOfxStatOK);
+#ifdef TEST_NATIVE_SCOPE
+    pumpScope();
+#endif
     REQUIRE(plug->mainEntry(kOfxActionUnload, nullptr, nullptr, nullptr) == kOfxStatOK);
+#ifdef TEST_TIMELINE
+    REQUIRE(scope->feed->dead);
+    scope.reset();
+#else
     dlclose(module);
+#endif
 }
