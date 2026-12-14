@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
 """Build versioned archives, embedding an exact inventory in each installer."""
+from windows_msi import make_msi
 import hashlib
 import re
 import subprocess
@@ -23,8 +24,13 @@ def package(platform):
     output = dest / f"D-Cine-{version}-{targets[platform]}.zip"
     prefix = output.stem + "/"
     files = []
+    windows = []
     with ZipFile(output, "w") as archive:
         def write(name, data, executable=False):
+            if win and (name in ("README.txt", "LICENSE", "THIRD_PARTY_NOTICES.txt") or
+                        name.startswith("docs/") and not name.endswith(".md")):
+                windows.append(("ProgramFiles64Folder", "D-Cine/Post Production Tools/" + name,
+                                data.encode("utf-8") if isinstance(data, str) else data))
             item = ZipInfo(prefix + name, (2026, 1, 1, 0, 0, 0))
             item.create_system = 3
             item.external_attr = (0o100755 if executable else 0o100644) << 16
@@ -35,7 +41,12 @@ def package(platform):
             digest = hashlib.sha256(data).hexdigest()
             write(name, data, executable)
             if win:
-                files.append(f"    Update-PluginFile ${folder} '{relative}' '{name}' '{digest}'")
+                base, directory = {
+                    "vst": ("CommonFiles64Folder", "VST3"),
+                    "ofx": ("CommonFiles64Folder", "OFX/Plugins"),
+                    "lut": ("CommonAppDataFolder", "Blackmagic Design/DaVinci Resolve/Support/LUT/D-Cine"),
+                }[folder]
+                windows.append((base, directory + "/" + relative, data))
             else:
                 perm = "755" if executable else "644"
                 files.append(f"""    process "${folder}" '{relative}' '{name}' '{digest}' {perm}""")
@@ -54,25 +65,6 @@ def package(platform):
             if binaries != 1:
                 raise SystemExit(f"Expected one binary in {source / name}")
         payload(root / lut, lut, "lut", Path(lut).name)
-        script = "deploy.ps1" if win else "deploy.sh"
-        code = (installers / script).read_text().replace("@FILES@", "\n".join(files))
-        code = code.replace("@HOST@", "Darwin-arm64" if platform == "mac" else "Linux-x86_64")
-        write(script, code.replace("\n", "\r\n") if win else code)
-        for job in ("Install", "Uninstall"):
-            if win:
-                wrapper = f'''@echo off
-rem SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
-powershell.exe -NoProfile -File "%~dp0deploy.ps1" {job.lower()}
-set "result=%errorlevel%"
-pause
-exit /b %result%
-'''.replace("MIT | ", "MIT - ").replace("\n", "\r\n")
-            else:
-                wrapper = f'''#!/bin/bash
-# SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
-exec /bin/bash "$(dirname "$0")/deploy.sh" {job.lower()}
-'''
-            write(f"{job}.{suffix}", wrapper, True)
         for doc in ("LICENSE", "THIRD_PARTY_NOTICES.txt"):
             write(doc, (root / doc).read_bytes())
         for item in sorted((root / "docs").rglob("*")):
@@ -82,15 +74,31 @@ exec /bin/bash "$(dirname "$0")/deploy.sh" {job.lower()}
             write("docs/" + item.name, item.read_bytes())
         readme = (installers / "README.txt").read_text()
         write("README.txt", readme.replace("@NAME@", output.stem).replace("@EXT@", suffix))
+        if win:
+            msi = output.with_suffix(".msi")
+            product = make_msi(msi, version, windows)
+            write(msi.name, msi.read_bytes())
+            for job, args in (("Install", f'/i "%~dp0{msi.name}"'), ("Uninstall", f"/x {product}")):
+                write(job + ".cmd", '@echo off\r\n"%SystemRoot%\\System32\\msiexec.exe" ' +
+                      args + '\r\nexit /b %errorlevel%\r\n', True)
+        else:
+            code = (installers / "deploy.sh").read_text().replace("@FILES@", "\n".join(files))
+            write("deploy.sh", code.replace("@HOST@", "Darwin-arm64" if platform == "mac" else "Linux-x86_64"))
+            for job in ("Install", "Uninstall"):
+                wrapper = f'''#!/bin/bash
+# SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
+exec /bin/bash "$(dirname "$0")/deploy.sh" {job.lower()}
+'''
+                write(f"{job}.{suffix}", wrapper, True)
     with ZipFile(output) as archive:
         if archive.testzip():
             raise SystemExit(f"Corrupt archive {output}")
     print(output)
-    return output
+    return [output, msi] if win else [output]
 
 
 subprocess.run(["node", root / "scripts/manual.mjs"], check=True)
-outputs = [package(platform) for platform in sys.argv[1:] or targets]
+outputs = [file for platform in sys.argv[1:] or targets for file in package(platform)]
 with (dest / "SHA256SUMS").open("w") as sums:
     for archive in sorted(outputs):
         print(hashlib.sha256(archive.read_bytes()).hexdigest(), archive.name, sep="  ", file=sums)

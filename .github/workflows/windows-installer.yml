@@ -1,0 +1,42 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: Numeric release asset ID for the Windows x64 MSI
+        required: true
+        type: string
+      digest:
+        description: Expected SHA-256 from SHA256SUMS
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch the package and check its hash
+        shell: python
+        env:
+          ASSET: ${{ inputs.asset }}
+          DIGEST: ${{ inputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import hashlib, os, pathlib, subprocess
+          repo = os.environ['GITHUB_REPOSITORY']
+          asset = int(os.environ['ASSET'])
+          data = subprocess.check_output(['gh', 'api', f'repos/{repo}/releases/assets/{asset}',
+                                          '-H', 'Accept: application/octet-stream'])
+          digest = hashlib.sha256(data).hexdigest()
+          if digest != os.environ['DIGEST']:
+              raise SystemExit('SHA-256 mismatch')
+          print('Verified', digest)
+          pathlib.Path('D-Cine test.msi').write_bytes(data)
+      - name: Verify conflict handling, installation, repair and removal
+        run: python tests/windows_installer.py
+        shell: cmd

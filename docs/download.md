@@ -1,41 +1,42 @@
 # Download
 
-Version 0.6.0 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, install and removal scripts, licences and illustrated offline HTML and Markdown guides. Download one complete ZIP. The GitHub source archives contain code for developers.
-
-### What changed in 0.6.0
-
-On Mac and Windows the Light Budget scope remembers measurements by timecode while the effect instance lives. It follows the host timeline when available and falls back to render requests and time notifications. [See reverse playback and gaps](hdr-light-budget.md). The native Mac window was tested with a simulated OpenFX timeline. Resolve-specific clock behaviour still needs confirmation.
-
-Upgrading from 0.5.0? Close Resolve and run the old package’s uninstaller before installing 0.6.0. If you need the old scripts, download your platform from the [0.5.0 release](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.5.0).
+Version 0.6.1 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, licences and an illustrated offline manual. On Windows choose the standalone MSI. Mac and Linux use ZIPs.
 
 ## Choose your computer
 
 | Release | Architecture | Interface |
 | --- | --- | --- |
-| [Download Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/D-Cine-0.6.0-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Native editors and scope. Run Resolve natively. |
-| [Download Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/D-Cine-0.6.0-Windows-x64.zip) | 64-bit x86 PC | Native editors and scope built for Windows. |
-| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/D-Cine-0.6.0-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
+| [Download Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Native editors and scope. Run Resolve natively. |
+| [Windows installer](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Windows-x64.msi) | Windows x64 | Recommended. Double-click the MSI. No PowerShell required. |
+| [Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Windows-x64.zip) | 64-bit x86 PC | Optional copy of the same MSI with CMD launchers, manual and loose plugin files. |
+| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
 
-[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.0/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.0) · [MIT source](https://github.com/jamiegau/d-cine-vst)
+[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.1) · [MIT source](https://github.com/jamiegau/d-cine-vst)
 
-Mac builds use ad hoc signatures and are unnotarised. Windows binaries are unsigned. Windows and Linux were cross-compiled. Installer logic was exercised in temporary directories on Mac. Native Resolve operation on Windows and Linux still requires verification. Linux meter visibility depends on whether the host displays read-only VST3 parameters. Test with a copy before production use.
+The Mac build uses ad hoc signatures and is unnotarised. Windows packages are unsigned. Windows and Linux were cross-compiled and require native Resolve testing. Linux meter visibility depends on whether the host displays read-only VST3 parameters. Test on a copy before production use.
 
 ## Prepare to install
 
 1. Save your project, exit Resolve and close other audio or video hosts.
-2. Compare your ZIP with the checksums above. In the download directory use `shasum -a 256 D-Cine-0.6.0-macOS-arm64.zip` on Mac, `Get-FileHash .\D-Cine-0.6.0-Windows-x64.zip` in Windows PowerShell or `sha256sum D-Cine-0.6.0-Linux-x64.zip` on Linux. If the strings differ, stop.
-3. Extract the entire folder to a local drive. Keep **plugins**, **lut** and the deployment script together. Close any preview of the archive.
-4. Upgrading? Uninstall the older version with its own scripts first. Move manual installations, including per-user duplicates, to a backup outside scanned folders. Personal presets can stay.
+2. Compare the download with the checksums above. In the download directory use `certutil -hashfile D-Cine-0.6.1-Windows-x64.msi SHA256` in Windows Command Prompt, `shasum -a 256 D-Cine-0.6.1-macOS-arm64.zip` on Mac or `sha256sum D-Cine-0.6.1-Linux-x64.zip` on Linux. If the strings differ, stop.
+3. If using a ZIP, extract the entire folder to a local drive. The standalone MSI needs no extraction.
+4. If an earlier script installed the tools, remove them with that release’s uninstaller first. Back up manually copied bundles and LUTs and move them outside the scanned folders. Keep personal presets.
+
+## Windows PC
+
+1. Download **D-Cine-0.6.1-Windows-x64.msi** above. Double-click it in File Explorer and approve the Windows Installer prompt. You can also double-click **Install.cmd** in the extracted Windows ZIP. Both use the same MSI.
+2. Check **Settings → Apps → Installed apps** for **D-Cine Post Production Tools**. The offline guide is in `C:\Program Files\D-Cine\Post Production Tools\docs\intro.html`.
+3. Reopen Resolve, verify the effects and refresh the LUT list as described below.
+
+**If the old installer said deploy.ps1 was not digitally signed**, use the new MSI. When Windows blocked that script before it started, there is nothing from that attempt to remove. The MSI does not run scripts or change PowerShell settings. A managed PC may also restrict unsigned applications. Ask your IT administrator for an approved installation if Windows blocks the MSI.
+
+**If the installer finds an earlier copy**, exit Resolve. Back up the matching D-Cine bundles and LUT from the manual locations below, then move them out of those folders and retry. Use this method if the older script-based uninstaller is also blocked. Keep unrelated files in place.
 
 ## Mac on Apple silicon
 
 Open Terminal. Type `cd`, a space, drag the extracted folder into Terminal and press Return. Run `bash Install.command`. When prompted, enter your administrator password. Terminal does not display password characters. Check for the completion message before relaunching Resolve normally.
 
 If macOS blocks an unverified item, verify the source and checksum. Use your organisation’s approved installation process or build the source locally. Keep Gatekeeper enabled. Check both `~/Library/Audio/Plug-Ins/VST3` and `~/Library/OFX/Plugins` for old user copies if you see stale controls.
-
-## Windows PC
-
-Right-click the ZIP, choose **Extract All**, then open the extracted folder. Right-click **Install.cmd → Run as administrator**. Windows 11 may put this under **Show more options**. Read the PowerShell output before closing. If script execution is restricted, use the manual paths below with an administrator. Leave machine policy in place.
 
 ## Linux workstation
 
@@ -68,10 +69,10 @@ Default Resolve LUT roots follow the [Resolve reference manual](https://document
 
 ## Remove or upgrade
 
-Back up timelines that depend on the tools and LUT. Resolve may flag missing effects or render differently after removal. Close the hosts and use the same package folder and privileges.
+Back up timelines that depend on the tools and LUT. Resolve may flag missing effects or render differently after removal. Close all hosts first. On Mac and Linux use the same package folder and privileges.
 
 - Mac — `bash Uninstall.command`
-- Windows — right-click **Uninstall.cmd → Run as administrator**
+- Windows — open **Settings → Apps → Installed apps → D-Cine Post Production Tools → Uninstall** or double-click **Uninstall.cmd** in the extracted ZIP. Back up any local changes to installed files first. Windows Installer manages those files. Personal presets are separate.
 - Linux — `bash Uninstall.sh`
 
-Reopen Resolve, refresh the LUT list and check the plugin scan. Only files installed by the script and still matching its checksums are removed. Changed files, identical pre-existing copies and user presets remain. For a manual installation, remove only the bundles and LUT you copied. Preserve other plugins, LUTs and parent directories. If a conflict stops installation, back up that entire bundle outside the scan directory and rerun.
+Reopen Resolve, refresh the LUT list and check the plugin scan. On Mac and Linux the scripts only remove files they installed that still match the supplied checksums. Changed files, identical pre-existing copies and user presets remain. For a manual installation, remove only the bundles and LUT you copied. Preserve other plugins, LUTs and parent directories. If a conflict stops installation, back up that entire bundle outside the scan directory and rerun.

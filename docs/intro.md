@@ -14,9 +14,9 @@ The audio tools are **VST3** effects in Fairlight. Light Budget is an **OpenFX**
 
 ## Install the suite
 
-1. Get the [Mac, Windows or Linux ZIP](download.md) for your computer. The page lists architectures, checksums and native testing limits.
-2. Close Resolve and other plugin hosts. Extract the whole folder. Keep it for future removal.
-3. On Apple silicon run **bash Install.command** from that folder in Terminal. On Windows right-click **Install.cmd** and choose **Run as administrator**. On Linux run **bash Install.sh**. Installation is system-wide.
+1. Get the [Windows MSI, Mac ZIP or Linux ZIP](download.md) for your computer. The page lists architectures, checksums and native testing limits.
+2. Close Resolve and other plugin hosts. If you downloaded a ZIP, extract the whole folder and keep it for removal.
+3. On Apple silicon run **bash Install.command** from that folder in Terminal. On Windows double-click the **.msi** and approve the installation prompt. On Linux run **bash Install.sh**. Installation is system-wide.
 4. Reopen Resolve. In **Preferences → System → Audio Plugins**, check the VST search path and enable both D-Cine effects. Save and restart if asked.
 5. On **Edit**, open **Effects → Open FX** and search for **D-Cine Light Budget**. In **Project Settings → Color Management → Lookup Tables**, click **Update Lists**. The supplied 48-nit LUT is available for a specific SDR conversion only.
 

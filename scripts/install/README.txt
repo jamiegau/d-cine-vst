@@ -10,13 +10,16 @@ Only run files from a trusted release and follow your organisation's policy.
 
 macOS on Apple silicon: in Terminal change to this extracted folder and
 run bash Install.command. Supply the administrator password when prompted.
-Windows x64: right-click Install.cmd and choose Run as administrator.
+Windows x64: double-click the MSI or Install.cmd and approve installation.
+No PowerShell or policy changes are needed. If an old deploy.ps1 was blocked
+before it ran, there is nothing to remove from that attempt. If you already
+have older copies, see the migration steps in docs/download.html.
 Linux x64: from this directory run bash Install.sh. sudo is required.
 
 This package uses Install.@EXT@ and Uninstall.@EXT@. Remove an earlier
 version with its own uninstaller first. Back up manual copies and move
 them outside the plugin scan paths to prevent conflicts. Files with
-different contents stop installation. The scripts use system locations.
+different contents stop installation. The installers use system locations.
 See docs/download.md for paths, troubleshooting and manual installation.
 
 Restart Resolve. Check Preferences > System > Audio Plugins and enable
@@ -32,8 +35,10 @@ is unavailable. A seek recalls a stored reading. Only rendered frames are
 updated. Reopening the scope on the same instance keeps history in memory.
 See docs/hdr-light-budget.html for the illustrated reverse playback example.
 
-To remove, quit Resolve and repeat the install instructions substituting
-Uninstall.@EXT@ for Install.@EXT@. Modified files and presets are retained.
+To remove, quit Resolve. On Windows use Settings > Apps > Installed apps >
+D-Cine Post Production Tools > Uninstall, or double-click Uninstall.cmd.
+On Mac and Linux run the matching Uninstall script from the ZIP folder.
+Back up modified package files before removal. Personal presets are separate.
 Back up projects using the plugins and LUT before removal. Reopen Resolve
 and refresh the LUT list. Linux uses generic host controls without the
 native plugin panels or floating scope. See docs/download.md for limits.

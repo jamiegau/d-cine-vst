@@ -1,6 +1,6 @@
 # D-Cine · Cine Post Prod Tools
 
-[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.6.0](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.0) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.6.1](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.1) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
 
 Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
 
@@ -16,7 +16,9 @@ Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci
 
 ## Install
 
-Close Resolve, extract the entire [release ZIP](https://github.com/jamiegau/d-cine-vst/releases/latest) and read README.txt. From the extracted directory run `bash Install.command` on Apple silicon or `bash Install.sh` on Linux. On Windows run `Install.cmd` as administrator. Keep the matching Uninstall script. The ZIP also contains the offline manual at `docs/intro.html`. The installers use system directories. For manual copies, platform limitations and troubleshooting see [Download](docs/download.md).
+Close Resolve and other plugin hosts. On Windows x64, [download the standalone MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Windows-x64.msi), double-click it and approve the Windows Installer prompt. Remove **D-Cine Post Production Tools** in Installed Apps. No PowerShell scripts or policy changes are needed. The package is unsigned, so your PC may still require administrator approval.
+
+On Apple silicon or Linux, extract the entire [release ZIP](https://github.com/jamiegau/d-cine-vst/releases/latest) and run `bash Install.command` or `bash Install.sh` respectively. Keep the matching Uninstall script. Every ZIP includes an offline manual at `docs/intro.html`. The optional Windows ZIP also includes the MSI, CMD launchers and the raw bundles. For manual copies, platform limitations and troubleshooting see [Download](docs/download.md).
 
 The included [48-nit LUT](lut/DCine-PQ-SDR-100-to-Cinema-48.cube) is for a verified SDR cinema path mapped to 100-nit white **already in PQ**. Apply it once upstream of the meter and only where that conversion is needed. Verify before and after with known material. Keep analysis overlays off the deliverable.
 
@@ -97,7 +99,7 @@ The model cannot predict a specific projector’s optical efficiency, steering g
 
 ## Build and verify
 
-Use CMake 3.22+, Git, Ninja and a C++17 compiler. Packaging also requires Python 3.9+ and Node 18+ with npm. The first configure fetches pinned Steinberg and OpenFX sources under `build/deps`. See [dependency notices](THIRD_PARTY_NOTICES.txt). For Windows use an x64 developer shell. For native Linux use x86-64. Substitute `Windows` or `Linux` for `mac` in the build path and omit Apple-specific switches.
+Use CMake 3.22+, Git, Ninja and a C++17 compiler. Packaging also requires Python 3.9+ and Node 18+ with npm. For Windows packaging use msitools 0.106 with wixl, msibuild, msiinfo and msiextract (on Mac run `brew install msitools`). The first configure fetches pinned Steinberg and OpenFX sources under `build/deps`. See [dependency notices](THIRD_PARTY_NOTICES.txt). For Windows use an x64 developer shell. For native Linux use x86-64. Substitute `Windows` or `Linux` for `mac` in the build path and omit Apple-specific switches.
 
 ```sh
 cmake -G Ninja -S . -B build/mac -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
@@ -136,7 +138,7 @@ The Resolve walkthrough uses Studio 21.2 on Apple silicon. Audio editor examples
 
 Edit the five Markdown chapters and their screenshots under `docs/`. Run `npm ci --ignore-scripts`, then `npm run manual` to compile offline articles. Packaging adds these articles and images automatically. To refresh the website checkout, run `npm run manual -- /path/to/dcnServices/svelte_webapp`. This exports only the generated manual data and images. The site supplies navigation, layout and the sitemap. Keep release URLs and package versions in step when cutting a release.
 
-Run `python3 tests/archives.py` after packaging to exercise the extracted scripts in a temporary directory. The three-platform test uses Bash, shasum, sha256sum and PowerShell 7 (pwsh). It checks a fresh install, a repeated install, removal, conflicting files and retention of changed or pre-existing files. It never targets system plugin folders.
+Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
 
 ## Licence and support
 
