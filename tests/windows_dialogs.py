@@ -75,7 +75,7 @@ def choose(label, click, expected, tag):
                 if label in items and 'Exit' in items:
                     print(tag, seen, flush=True)
                     if label == 'Replace':
-                        assert any('0.7.1' in text for text in seen), seen
+                        assert any('0.8.0' in text for text in seen), seen
                     if label == 'Install again':
                         assert any(version in text for text in seen)
                     if click == 'Exit':
@@ -111,9 +111,9 @@ plugin.unlink()
 choose('Install again', 'Install again', 0, 'same-repair')
 assert plugin.read_bytes() == new_bytes
 quiet(current, '/x')
-url = 'https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.1/D-Cine-0.7.1-Windows-x64.msi'
+url = 'https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.0/D-Cine-0.8.0-Windows-x64.msi'
 urllib.request.urlretrieve(url, old)
-assert hashlib.sha256(old.read_bytes()).hexdigest() == 'e5f6f744b2c8e0be9ad7b3eef364960281aab7326d843edfa3e594ead04da224'
+assert hashlib.sha256(old.read_bytes()).hexdigest() == 'bd7cb725a021c0295fc4abbaebf48fc5e74cf4f36b033ea52944b61faff70268'
 quiet(old, '/i')
 previous = plugin.read_bytes()
 assert previous != new_bytes

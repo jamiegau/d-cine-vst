@@ -31,13 +31,13 @@ func prompt(_ current: [String], _ target: String) -> (title: String, action: St
 }
 
 #if TEST_INSTALLER
-let target = "0.8.0"
+let target = CommandLine.arguments[1]
 precondition(prompt([], target).action == "Install")
 precondition(prompt(["0.7.1"], target).action == "Replace")
 precondition(prompt(["0.9.0"], target).action == "Replace")
 precondition(prompt(["unknown", target], target).action == "Replace")
 precondition(prompt([target, target], target).action == "Install again")
-for root in CommandLine.arguments.dropFirst() {
+for root in CommandLine.arguments.dropFirst(2) {
     let current = versions(URL(fileURLWithPath: root))
     print(current, prompt(current,target).action)
 }

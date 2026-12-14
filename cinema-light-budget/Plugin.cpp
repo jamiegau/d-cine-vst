@@ -72,7 +72,8 @@ void describe(Effect e) {
     prop->propSetString(p, kOfxPropLabel, 0, "D-Cine Light Budget");
     prop->propSetString(
         p, kOfxPropPluginDescription, 0,
-        "Open-source cinema luminance scopes (MIT). https://github.com/jamiegau/d-cine-vst");
+        "D-Cine Light Budget v" DCINE_VERSION
+        " · Open-source cinema luminance scopes (MIT). https://github.com/jamiegau/d-cine-vst");
     prop->propSetString(p, kOfxImageEffectPluginPropGrouping, 0, "D-Cine");
     prop->propSetString(p, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     prop->propSetString(p, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);

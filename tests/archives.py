@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
 """Run each extracted installer in isolation. Requires bash and msitools."""
 import hashlib
+import json
 import os
 import re
 from pathlib import Path
@@ -9,8 +10,10 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
+version = json.loads((root / "package.json").read_text())["version"]
 for line in (root / "dist/SHA256SUMS").read_text().splitlines():
     digest, name = line.split()
+    assert name.startswith(f"D-Cine-{version}-")
     assert hashlib.sha256((root / "dist" / name).read_bytes()).hexdigest() == digest
     if name.endswith(".msi"):
         continue
@@ -21,6 +24,14 @@ for line in (root / "dist/SHA256SUMS").read_text().splitlines():
             archive.extractall(folder)
             assert all((item.external_attr >> 16) & 0o111 for item in archive.infolist()
                        if item.filename.endswith((".sh", ".command")) and "deploy" not in item.filename)
+
+        # Guard against packaging stale plugin binaries under a new release name.
+        bundles = [b for b in (package / "plugins").iterdir() if b.name.startswith("DCine")]
+        assert len(bundles) == 3
+        for bundle in bundles:
+            binary, = [p for p in (bundle / "Contents").glob("*/*") if p.name.startswith("DCine")]
+            label = version if "Linux" in name and bundle.suffix == ".vst3" else "v" + version
+            assert label.encode() in binary.read_bytes(), (binary, label)
 
         pages = list((package / "docs").glob("*.html"))
         assert len(pages) == 5

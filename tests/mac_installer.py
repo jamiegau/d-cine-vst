@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
 """Test a Mac release and a previous release without touching the computer's plugins."""
 import os
+import plistlib
 from pathlib import Path
 import subprocess
 import sys
@@ -17,6 +18,8 @@ with TemporaryDirectory(prefix="Cine Mac ") as tmp:
         run('ditto', '-xk', package, work)
     folder = work / current.stem
     app = folder / 'D-Cine Installer.app'
+    version = plistlib.loads((app / 'Contents/Info.plist').read_bytes())['CFBundleShortVersionString']
+    assert current.stem == f'D-Cine-{version}-macOS-arm64'
     run('codesign', '--verify', '--strict', app)
     run('pkgutil', '--expand', app / 'Contents/Resources/D-Cine.pkg', work / 'pkg')
     embedded = work / 'pkg/Scripts'
@@ -27,7 +30,7 @@ with TemporaryDirectory(prefix="Cine Mac ") as tmp:
     env = dict(os.environ, DESTDIR=str(target))
 
     def decision(expected):
-        result = subprocess.check_output([work / 'check', target / 'Library'], text=True).strip()
+        result = subprocess.check_output([work / 'check', version, target / 'Library'], text=True).strip()
         print(result, flush=True)
         assert result.endswith('] ' + expected)
 

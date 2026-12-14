@@ -90,6 +90,7 @@ class Editor : public EditorView {
 #endif
         if (bypass)
             g.text(274, 16, 12, orange, "Bypassed", true);
+        g.label(506, 15, 13, dim, "v" DCINE_VERSION, true);
         brand(g, 553, 10);
         if (dialog == None || dialog == Help)
             button(g, 689, 7, 72, dialog == Help ? "Close" : "Help", ink, card);

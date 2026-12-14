@@ -210,7 +210,8 @@ struct ScopeView {
             int bar = std::array<int, 4>{10, 23, 17, 8}[i];
             g.box(20 + i * 6, 42 - bar, 4, bar, accent);
         }
-        g.text(56, 19, 17, ink, "Light Budget", true);
+        g.text(56, 9, 17, ink, "Light Budget", true);
+        g.text(56, 32, 13, dim, "v" DCINE_VERSION, true);
         auto button = [&](int x, int width, const char *s, bool on = false) {
             g.roundBox(x, 14, width, 33, 5, on ? 0x1a1b1e : 0x414349);
             g.label(x + width / 2, 22, 13, on ? accent : ink, s, true);
