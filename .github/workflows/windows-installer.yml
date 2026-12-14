@@ -3,24 +3,46 @@ on:
   workflow_dispatch:
     inputs:
       asset:
-        description: Numeric release asset ID for the Windows x64 MSI
+        description: MSI release asset ID or fixture for a quick packaging test
         required: true
         type: string
+        default: fixture
       digest:
-        description: Expected SHA-256 from SHA256SUMS
-        required: true
+        description: Expected SHA-256 for a release asset
+        required: false
         type: string
 permissions:
   contents: read
 jobs:
+  fixture:
+    if: inputs.asset == 'fixture'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y wixl msitools
+      - run: python3 tests/msi_fixture.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dialog-test-only
+          retention-days: 1
+          path: D-Cine test.msi
   smoke:
+    needs: fixture
+    if: always() && (needs.fixture.result == 'success' || inputs.asset != 'fixture')
     runs-on: windows-2022
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: inputs.asset == 'fixture'
+        with:
+          name: dialog-test-only
       - name: Fetch the package and check its hash
+        if: inputs.asset != 'fixture'
         shell: python
         env:
           ASSET: ${{ inputs.asset }}
