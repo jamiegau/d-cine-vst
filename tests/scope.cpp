@@ -163,6 +163,51 @@ int main() {
     feed->publish(stale);
     view.refresh();
     EXPECT(view.history.samples.size() == 1 && view.live && view.history.samples.count(1));
+    // Navigation must never be triggered by a render, a host-clock update,
+    // a zoom change or a local review gesture with LINK off.
+    std::vector<FrameNo> requests;
+    std::optional<bool> reply;
+    view.startSeek = [&](FrameNo f, int) {
+        requests.push_back(f);
+        return true;
+    };
+    view.pollSeek = [&] { return reply; };
+    view.first = 1;
+    view.last = 101;
+    view.right = view.left + 100;
+    view.rowHeight = 200;
+    view.down(view.left + 5, 120);
+    view.refresh();
+    EXPECT(requests == std::vector<FrameNo>{6});
+    view.move(view.left + 10);
+    view.refresh();
+    view.move(view.left + 30);
+    view.drag = false;
+    reply = true;
+    view.refresh();
+    EXPECT(requests.size() == 2 && requests.back() == 31 && view.cursor == 31);
+    view.refresh();
+    view.refresh();
+    EXPECT(view.live && view.cursor == 31 && requests.size() == 2);
+    view.down(771, 26);
+    view.down(view.left + 50, 301);
+    view.drag = false;
+    view.refresh();
+    EXPECT(!view.linked && !view.live && view.cursor == 51 && requests.size() == 2);
+    view.down(771, 26);
+    view.down(88, 250);
+    view.refresh();
+    EXPECT(requests.size() == 3 && requests.back() == 1);
+    reply = false;
+    view.refresh();
+    EXPECT(view.failed && !view.live && view.cursor == 1);
+    view.down(237, 22);
+    view.refresh();
+    EXPECT(!view.failed && view.live && requests.size() == 3);
+    view.step(-1);
+    view.refresh();
+    EXPECT(requests.size() == 4 && requests.back() == 1);
+    view.refresh();
     view.down(690, 20);
     EXPECT(view.history.samples.empty());
 }

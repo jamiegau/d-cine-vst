@@ -1,9 +1,104 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "../shared/WindowsCanvas.h"
+#include "ResolveSeek.h"
 #include "ScopeView.h"
 #include <windows.h>
 namespace cinema {
 namespace {
+// Use only the interpreter installed beside Resolve. Limit inheritance to
+// the child's output pipe, never Resolve's open project or media handles.
+struct ResolveTask {
+    std::wstring exe;
+    HANDLE process = nullptr, output = nullptr;
+    ScopeView::Clock::time_point deadline;
+    void close() {
+        if (process) {
+            if (WaitForSingleObject(process, 0) == WAIT_TIMEOUT)
+                TerminateProcess(process, 1);
+            CloseHandle(process);
+            process = nullptr;
+        }
+        if (output) {
+            CloseHandle(output);
+            output = nullptr;
+        }
+    }
+    ~ResolveTask() { close(); }
+    bool start(FrameNo f, int rate) {
+        auto script = resolveSeekScript(f, rate);
+        // The fixed Lua source uses single quotes. No shell or user strings.
+        if (script.find('"') != std::string::npos)
+            return false;
+        std::wstring command =
+            L"\"" + exe + L"\" -l lua -x \"" + std::wstring(script.begin(), script.end()) + L"\"";
+        SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
+        HANDLE write;
+        if (!CreatePipe(&output, &write, &sa, 4096))
+            return false;
+        STARTUPINFOEXW si{};
+        si.StartupInfo.cb = sizeof(si);
+        si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        si.StartupInfo.hStdOutput = si.StartupInfo.hStdError = write;
+        SIZE_T size = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+        std::vector<unsigned char> storage(size);
+        si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+        PROCESS_INFORMATION pi{};
+        if (size && InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size)) {
+            if (UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                                          &write, sizeof(write), nullptr, nullptr) &&
+                CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, TRUE,
+                               CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr,
+                               &si.StartupInfo, &pi)) {
+                process = pi.hProcess;
+                CloseHandle(pi.hThread);
+            }
+            DeleteProcThreadAttributeList(si.lpAttributeList);
+        }
+        CloseHandle(write);
+        if (!process) {
+            close();
+            return false;
+        }
+        deadline = ScopeView::Clock::now() + std::chrono::seconds(4);
+        return true;
+    }
+    std::optional<bool> poll() {
+        if (WaitForSingleObject(process, 0) == WAIT_TIMEOUT) {
+            if (ScopeView::Clock::now() < deadline)
+                return {};
+            close();
+            return false;
+        }
+        char reply[4096];
+        DWORD available = 0, n = 0;
+        bool ok = PeekNamedPipe(output, nullptr, 0, nullptr, &available, nullptr) && available &&
+                  ReadFile(output, reply, sizeof(reply), &n, nullptr) &&
+                  std::string(reply, n).find("DCINE_SEEK_OK") != std::string::npos;
+        close();
+        return ok;
+    }
+};
+void connectResolve(ScopeView &view) {
+    wchar_t path[32768];
+    auto n = GetModuleFileNameW(nullptr, path, 32768);
+    if (!n || n >= 32768)
+        return;
+    std::wstring app(path, n);
+    auto dir = app.substr(0, app.find_last_of(L"\\") + 1);
+    if (dir.empty() || _wcsicmp(app.c_str() + dir.size(), L"Resolve.exe"))
+        return;
+    for (auto relative : {L"fuscript.exe", L"Fusion\\fuscript.exe"}) {
+        auto exe = dir + relative;
+        if (GetFileAttributesW(exe.c_str()) == INVALID_FILE_ATTRIBUTES)
+            continue;
+        auto helper = std::make_shared<ResolveTask>();
+        helper->exe = exe;
+        view.startSeek = [helper](FrameNo f, int rate) { return helper->start(f, rate); };
+        view.pollSeek = [helper] { return helper->poll(); };
+        return;
+    }
+}
 // The floating panel has its own message loop. A message-only window on the
 // Inspector thread samples the OFX timeline without calling Resolve from that loop.
 std::mutex clockMutex;
@@ -128,6 +223,7 @@ struct Start {
 };
 void run(Start &start) {
     ScopeView view(start.feed);
+    connectResolve(view);
     std::wstring name = L"DCineLightBudget" + std::to_wstring(GetCurrentThreadId());
     WNDCLASSW cls{};
     cls.hInstance = start.module;

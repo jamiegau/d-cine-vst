@@ -86,6 +86,8 @@ On **Edit**, open **Effects → Toolbox → Effects** and drag **Adjustment Clip
 
 ![The adjustment clip on V2 begins at the first frame and spans the review range](images/adjustment.webp)
 
+**Adding more footage later** — Drag the right edge of the existing V2 adjustment clip to the end of the new picture. Resolve only sends frames to the effect where that clip overlaps the picture. Reusing the same clip keeps the measurements in one scope. If you use Play In to Out, update or clear the old marks as well. Open the scope, select **Live** and **All**, then play through the extension. The graph grows as Resolve renders the new frames. Check **missing** after the pass.
+
 Search **Open FX** for **D-Cine Light Budget**. Drag the effect onto the **V2 Adjustment Clip**. Selecting the name in the library does not apply it.
 
 ![The D-Cine Light Budget effect under the Open FX heading on Edit](images/openfx.webp)
@@ -129,7 +131,24 @@ Leave **Live** highlighted. Time runs from left to right. Forward playback moves
 - **All** fits the host’s reported timeline range when available and consistent with the measured frames. Otherwise it fits the observed range, expanding as you visit new times.
 - **30 sec** and **5 sec** show detail around the cursor. The visible interval moves with you and stops scrolling at the ends where possible.
 - **TC** means the plugin is reading the [OpenFX timeline clock](https://openfx.readthedocs.io/en/latest/Reference/suites/ofxTimeLineSuiteReference.html). A cached frame can recall its stored reading without a new render. **Render** means the host clock is unavailable. The cursor then follows completed renders or host time notifications. It holds the last completed reading while the next frame is being measured. The OpenFX clock may have an offset from the Edit timeline. A cached seek with neither event cannot move it.
-- Drag a graph, click a maximum or use the arrows to enter **Review**. This holds the scope cursor independently while new measurements continue. The arrows step between recorded frames. Click **Live** to return to the host position. The scope never moves Resolve’s playhead.
+- **Link** controls the other direction. With **Link** highlighted, click any trace or drag across it to move Resolve to the selected frame. Click a **Max** box to inspect the brightest or most demanding frame. The arrows step between measured frames. During a fast drag the scope sends fewer requests and keeps the latest position.
+- Turn **Link** off for independent **Review**. Moving the graph cursor then leaves Resolve parked. **Live** resumes following the timeline. Switching **Link** back on takes effect on the next graph selection.
+
+### When the playhead stays put
+
+Check that **Link** is highlighted. Earlier versions only support independent review. The linked build uses Resolve’s bundled `fuscript` interpreter and local scripting access. It runs on explicit graph navigation and needs no additional Python install. In Resolve Studio, check the external scripting setting under **Preferences → System → General** and select **Local** if available. Keep the timeline containing the active adjustment clip open. Finish any export before seeking. If the interpreter is unavailable the button may be absent. A failed request leaves the graph in **Review**.
+
+This workflow was checked in Resolve Studio 21 on Mac with a single, normal-speed Light Budget adjustment clip above the programme. The scope uses the clip’s source offset to translate OpenFX frames to the active timeline. Avoid multiple overlapping Light Budget instances or retimed adjustment clips. Use Resolve’s own playhead for those cases.
+
+### Check peaks that change when you scrub
+
+Compare the same timecode twice. After playing the shot, turn **Link** off and click the graph to **Review** the stored peak and frame average. Return to **Live**, then park Resolve on that frame. A much higher peak with an almost unchanged average can come from resizing fine, bright details. Check the resize filter before changing the grade or applying another LUT.
+
+1. Select the **V1 picture clip** on the Edit page. In **Inspector → Video → Retime and Scaling**, note the current **Resize Filter**.
+2. Try **Bilinear** on that clip. Leave the LUT and the projector limits unchanged. Scrub the shot again and compare the same frames.
+3. Bilinear can soften detail. For a source check, use a timeline matching the source resolution if possible. For delivery QC, measure the actual output at its delivered size with the intended scaling. If you change filters, **Clear** the scope and replay the full range to remove old readings.
+
+In a Resolve test scaling a 1998 × 1080 DCP to 1920 × 1080, the same parked frame measured 155.83 nits with **Sharper** and 48.08 with **Bilinear**. Its frame average changed from 6.11 to 6.07 nits. These values describe one shot. The scope measures the pixels it receives, including real peaks above reference white.
 
 ### Try a backwards jump
 

@@ -2,6 +2,7 @@
 #pragma once
 #include "../shared/Canvas.h"
 #include "Scope.h"
+#include <chrono>
 #include <cstdio>
 #include <functional>
 #include <string>
@@ -37,6 +38,51 @@ struct ScopeView {
     int zoom = 0, left = 235, right = 0, rowHeight = 0;
     FrameNo cursor = 0, first = 0, last = 1;
     bool live = true, drag = false;
+    // Keep only the newest destination when a drag outpaces Resolve.
+    using Clock = std::chrono::steady_clock;
+    std::function<bool(FrameNo, int)> startSeek;
+    std::function<std::optional<bool>()> pollSeek;
+    std::optional<FrameNo> pendingSeek, inFlight;
+    Clock::time_point nextDrag{};
+    bool linked = true, failed = false;
+    void review(FrameNo f) {
+        live = false;
+        cursor = f;
+        failed = false;
+        if (linked && startSeek)
+            pendingSeek = f;
+    }
+    void cancelSeek() {
+        pendingSeek.reset();
+        failed = false;
+    }
+    bool serviceSeek() {
+        bool changed = false;
+        if (inFlight) {
+            auto result = pollSeek();
+            if (!result)
+                return false;
+            if (!pendingSeek && linked && !live && cursor == *inFlight) {
+                failed = !*result;
+                live = *result;
+                if (live)
+                    feed->seek(cursor);
+            }
+            inFlight.reset();
+            changed = true;
+        }
+        if (!pendingSeek || (drag && Clock::now() < nextDrag))
+            return changed;
+        auto target = *pendingSeek;
+        pendingSeek.reset();
+        if (!history.samples.empty() &&
+            startSeek(target, int(std::lround(history.samples.begin()->second.fps)))) {
+            inFlight = target;
+            nextDrag = Clock::now() + std::chrono::milliseconds(150);
+        } else
+            failed = true;
+        return true;
+    }
     bool refresh() {
         auto previous = cursor;
         auto source = position.fromHost;
@@ -45,13 +91,15 @@ struct ScopeView {
             auto generation = history.generation;
             history.add(std::move(s));
             if (history.generation != generation) {
+                cancelSeek();
                 live = true;
                 drag = false;
             }
         }
-        if (live)
+        auto changed = serviceSeek();
+        if (live && !changed)
             cursor = position.frame;
-        return !batch.empty() || previous != cursor || source != position.fromHost;
+        return changed || !batch.empty() || previous != cursor || source != position.fromHost;
     }
     Range extent() const {
         auto &m = history.samples;
@@ -80,25 +128,24 @@ struct ScopeView {
         if (d > 0) {
             auto it = m.upper_bound(cursor);
             if (it != m.end())
-                cursor = it->first;
+                review(it->first);
         } else {
             auto it = m.lower_bound(cursor);
             if (it != m.begin())
-                cursor = std::prev(it)->first;
+                review(std::prev(it)->first);
         }
-        live = false;
     }
     void move(int x) {
         if (!drag)
             return;
-        live = false;
-        cursor =
-            first + std::llround(std::clamp(double(x - left) / (right - left), 0., 1.) * (last - first));
+        review(first +
+               std::llround(std::clamp(double(x - left) / (right - left), 0., 1.) * (last - first)));
     }
     void down(int x, int y) {
         drag = false;
         if (y >= 14 && y < 48) {
             if (x >= 214 && x < 289) {
+                cancelSeek();
                 live = true;
                 cursor = position.frame;
             }
@@ -109,9 +156,14 @@ struct ScopeView {
             if (x >= 400 && x < 640)
                 zoom = (x - 400) / 80;
             if (x >= 656 && x < 733) {
+                cancelSeek();
                 feed->clear();
                 cursor = position.frame;
                 live = true;
+            }
+            if (startSeek && x >= 745 && x < 818) {
+                cancelSeek();
+                linked = !linked;
             }
         } else if (!history.samples.empty() && y >= 68 && y < 68 + rowHeight * 3) {
             int i = (y - 68) / rowHeight;
@@ -119,8 +171,7 @@ struct ScopeView {
                 drag = true;
                 move(x);
             } else if (x >= 16 && x < 185 && y - 68 - i * rowHeight >= rowHeight - 66) {
-                cursor = history.ranked[i].rbegin()->second;
-                live = false;
+                review(history.ranked[i].rbegin()->second);
             }
         }
     }
@@ -142,7 +193,9 @@ struct ScopeView {
         button(342, 37, ">");
         for (int i = 0; i < 3; i++)
             button(400 + 80 * i, 78, i == 0 ? "All" : i == 1 ? "30 sec" : "5 sec", i == zoom);
-        button(656, 77, "Clear");
+        button(656, 77, "Clear", false);
+        if (startSeek)
+            button(745, 73, "LINK", linked);
         auto &m = history.samples;
         if (m.empty()) {
             g.label(w / 2, h / 2 - 30, 22, ink, "Waiting for a frame", true);
@@ -161,12 +214,13 @@ struct ScopeView {
                 l.diffuse == p.diffuse && l.highlights == p.highlights)
                 name = names[i];
         }
-        g.text(758, 22, 13, dim, name.c_str(), true);
+        g.text(startSeek ? 830 : 758, 22, 13, dim, name.c_str(), true);
         g.text(w - 213, 19, 17, live ? ink : accent,
                format("%s   %s",
-                      !live               ? "Review"
-                      : position.fromHost ? "TC"
-                                          : "Render",
+                      pendingSeek || inFlight ? "Seek"
+                      : !live                 ? "Review"
+                      : position.fromHost     ? "TC"
+                                              : "Render",
                       timeLabel(cursor, ref.fps).c_str())
                    .c_str(),
                true);
@@ -311,8 +365,12 @@ struct ScopeView {
                 shares += "     Invalid input";
             g.text(496, h - 72, 13, a.ratio() > 1.0001 || a.bad ? red : dim, shares.c_str());
         }
-        g.text(20, h - 30, 13, dim,
-               !live ? "Review paused. Click LIVE to follow the timeline."
+        g.text(20, h - 30, 13, failed ? accent : dim,
+               failed ? "Review only. Check local scripting and the active Light Budget clip in Resolve."
+               : pendingSeek || inFlight ? "Moving the Resolve playhead..."
+               : !live                   ? "Review paused. Click LIVE to follow the timeline."
+               : startSeek && linked ? "LINK on. Click a graph or maximum to move Resolve. Turn LINK "
+                                       "off to review separately."
                : position.fromHost
                    ? "Following timeline. Drag to review. Blank frames have no measurement."
                    : "Following completed renders. Cached frames may skip the effect.");

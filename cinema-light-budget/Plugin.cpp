@@ -113,7 +113,7 @@ void connectClock(Effect e, Props args, const Session &feed) {
         range = Range{std::llround(start), std::llround(end)};
     feed->locate(std::llround(t), range);
     if (timeline && timeline->getTime && !feed->readClock) {
-        // The scope must never seek Resolve. Poll the read-only clock on the same
+        // Poll the read-only clock on the same
         // thread as the Inspector action, including when no render is requested.
         feed->readClock = [e, owner = std::this_thread::get_id()]() -> std::optional<FrameNo> {
             double now = 0;
@@ -337,7 +337,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 5, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 6, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

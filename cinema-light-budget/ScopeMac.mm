@@ -1,9 +1,55 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "../shared/MacCanvas.h"
+#include "ResolveSeek.h"
 #include "ScopeView.h"
 #import <Cocoa/Cocoa.h>
 
 using namespace cinema;
+namespace {
+struct ResolveTask {
+    NSURL *interpreter = nil;
+    NSTask *task = nil;
+    ScopeView::Clock::time_point deadline;
+    ~ResolveTask() {
+        if (task.running)
+            [task terminate];
+    }
+    bool start(FrameNo f, int rate) {
+        task = [NSTask new];
+        task.executableURL = interpreter;
+        auto script = resolveSeekScript(f, rate);
+        task.arguments = @[ @"-l", @"lua", @"-x", [NSString stringWithUTF8String:script.c_str()] ];
+        task.standardOutput = [NSPipe pipe];
+        task.standardError = NSFileHandle.fileHandleWithNullDevice;
+        deadline = ScopeView::Clock::now() + std::chrono::seconds(4);
+        return [task launchAndReturnError:nil];
+    }
+    std::optional<bool> poll() {
+        if (task.running) {
+            if (ScopeView::Clock::now() < deadline)
+                return {};
+            [task terminate];
+            return false;
+        }
+        NSPipe *pipe = task.standardOutput;
+        NSData *data = [pipe.fileHandleForReading readDataToEndOfFile];
+        NSString *reply = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+        return [reply containsString:@"DCINE_SEEK_OK"];
+    }
+};
+void connectResolve(ScopeView &view) {
+    auto path = NSBundle.mainBundle.executableURL;
+    if (![path.lastPathComponent isEqualToString:@"Resolve"])
+        return;
+    auto helper = std::make_shared<ResolveTask>();
+    helper->interpreter = [path.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent
+        URLByAppendingPathComponent:@"Libraries/Fusion/fuscript"];
+    if (![NSFileManager.defaultManager isExecutableFileAtPath:helper->interpreter.path])
+        return;
+    view.startSeek = [helper](FrameNo f, int rate) { return helper->start(f, rate); };
+    view.pollSeek = [helper] { return helper->poll(); };
+}
+} // namespace
 @interface DCineScopePanel : NSPanel
 @end
 @implementation DCineScopePanel
@@ -24,6 +70,9 @@ static NSMutableSet<NSWindow *> *windows;
     return YES;
 }
 - (BOOL)acceptsFirstResponder {
+    return YES;
+}
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
     return YES;
 }
 - (void)windowWillClose:(NSNotification *)note {
@@ -111,6 +160,7 @@ void cinema::openScope(std::shared_ptr<Feed> feed) {
               display:NO];
       auto view = [[DCineScopeView alloc] initWithFrame:panel.contentView.bounds];
       view->model = std::make_unique<ScopeView>(feed);
+      connectResolve(*view->model);
       panel.contentView = view;
       panel.delegate = view;
       view->timer = [NSTimer timerWithTimeInterval:1. / 30
