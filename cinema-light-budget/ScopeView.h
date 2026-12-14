@@ -315,7 +315,7 @@ struct ScopeView {
                !live ? "Review paused. Click LIVE to follow the timeline."
                : position.fromHost
                    ? "Following timeline. Drag to review. Blank frames have no measurement."
-                   : "Following render requests. Cached frames may skip the effect.");
+                   : "Following completed renders. Cached frames may skip the effect.");
         g.text(w - 362, h - 30, 13, dim,
                format("OFX %lld  /  %.5g fps NDF  /  %d x %d", cursor, ref.fps, ref.width, ref.height)
                    .c_str());

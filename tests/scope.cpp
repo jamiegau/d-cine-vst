@@ -39,6 +39,23 @@ int main() {
         src, dst, src.bounds, Decoder{Linear2020, 100}, l, 0, 4, [] { return false; }, Serial{},
         other.get());
     EXPECT(*tiles == *other->finish(l));
+    // Match the full-frame path to the generic clipped render. Use odd
+    // dimensions, non-uniform PQ and a single hot pixel to catch subsampling.
+    for (size_t i = 0; i < a.size(); ++i)
+        a[i] = float((i * 37) % 1000) / 2000;
+    a[4 * (w * h - 2) + 1] = .95f;
+    a[0] = -0.1f;
+    Decoder pq{Rec2020PQ, 100};
+    map = std::make_unique<MapBuilder>();
+    other = std::make_unique<MapBuilder>();
+    auto fast = processFrame(src, dst, src.bounds, pq, l, 0, 4, [] { return false; }, bands, map.get());
+    EXPECT(a == b && fast.hot == 1 && fast.bad == 1);
+    int crop[4] = {1, 0, w, h};
+    auto ref = processFrame(src, dst, crop, pq, l, 0, 4, [] { return false; }, Serial{}, other.get());
+    EXPECT(ref.n == fast.n && ref.maximum == fast.maximum && ref.bad == fast.bad);
+    EXPECT(std::abs(ref.average() - fast.average()) < 1e-8);
+    EXPECT(std::abs(ref.highlights() - fast.highlights()) < 1e-8);
+    EXPECT(*map->finish(l) == *other->finish(l));
     auto feed = std::make_shared<Feed>();
     ScopeView view(feed);
     auto record = [&](Sample sample) {
@@ -111,6 +128,9 @@ int main() {
     feed->pollClock();
     s.frame = 100;
     s.request = feed->begin(100);
+    // Rendering has started, but there is no measurement for 100 yet.
+    view.refresh();
+    EXPECT(view.cursor == 11 && view.history.samples.count(view.cursor));
     stale.frame = 99;
     stale.request = feed->begin(99);
     feed->publish(stale);

@@ -137,6 +137,7 @@ struct Feed {
     std::optional<Range> range;
     std::optional<FrameNo> playhead;
     FrameNo fallback = 0;
+    uint64_t shownThrough = 0;
     std::recursive_mutex lifetime;
     std::function<std::optional<FrameNo>()> readClock;
     std::function<void()> stopClock;
@@ -159,22 +160,30 @@ struct Feed {
     void seek(FrameNo f) {
         std::lock_guard<std::mutex> lock(mutex);
         fallback = f;
+        shownThrough = serial;
     }
     void locate(FrameNo f, std::optional<Range> bounds = {}) {
         std::lock_guard<std::mutex> lock(mutex);
         fallback = f;
+        shownThrough = serial;
         range = bounds;
         playhead.reset();
     }
-    uint64_t begin(FrameNo f) {
+    uint64_t begin(FrameNo) {
         std::lock_guard<std::mutex> lock(mutex);
-        fallback = f;
         return ++serial;
     }
     void publish(Sample sample) {
         std::lock_guard<std::mutex> lock(mutex);
         if (sample.request <= clearedThrough)
             return;
+        // Without a host clock, the most recently requested frame may still
+        // be rendering. Advance to a completed measurement, never to a hole.
+        // A late completion cannot undo a newer result or an explicit seek.
+        if (sample.request > shownThrough) {
+            fallback = sample.frame;
+            shownThrough = sample.request;
+        }
         // Keep scalar results even if drawing stalls during a fast render.
         if (pending.size() >= History::capacity)
             pending.pop_front();

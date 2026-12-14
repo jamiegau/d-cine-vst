@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "Render.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 #include "ofxImageEffect.h"
 #ifdef DCINE_SCOPE
 #include "ofxTimeLine.h"
@@ -13,6 +16,31 @@ OfxHost *host;
 OfxMultiThreadSuiteV1 *threads;
 struct HostSchedule {
     template <class Worker> void operator()(Worker &work) const {
+#ifdef _WIN32
+        // Resolve may serialize OFX multiThread on Windows. Use bounded native
+        // pool work for independent bands. No worker may call into the host.
+        const auto lanes = std::min(12u, std::max(1u, std::thread::hardware_concurrency() / 2));
+        if (lanes > 1) {
+            struct Batch {
+                Worker &fn;
+                unsigned count;
+                std::atomic<unsigned> next{0};
+                void run() {
+                    for (auto i = next.fetch_add(1); i < count; i = next.fetch_add(1))
+                        fn(i, count);
+                }
+            } batch{work, lanes};
+            auto run = [](PTP_CALLBACK_INSTANCE, void *p, PTP_WORK) { static_cast<Batch *>(p)->run(); };
+            if (auto job = CreateThreadpoolWork(run, &batch, nullptr)) {
+                for (unsigned i = 1; i < lanes; ++i)
+                    SubmitThreadpoolWork(job);
+                batch.run();
+                WaitForThreadpoolWorkCallbacks(job, TRUE);
+                CloseThreadpoolWork(job);
+                return;
+            }
+        }
+#else
         unsigned cpus = 1;
         if (threads && threads->multiThreadNumCPUs(&cpus) == kOfxStatOK && cpus > 1) {
             auto run = [](unsigned index, unsigned count, void *ptr) {
@@ -21,6 +49,7 @@ struct HostSchedule {
             if (threads->multiThread(run, std::min(16u, cpus), &work) == kOfxStatOK)
                 return;
         }
+#endif
         work(0, 1);
     }
 };
@@ -243,9 +272,14 @@ void render(Effect e, Props args) {
     if (request)
         map = std::make_unique<MapBuilder>();
 #endif
-    auto stats = processFrame(
-        src, dst, area, decode, l, profile, view, [e]() { return fx->abort(e); }, HostSchedule{},
-        map.get());
+#ifdef _WIN32
+    if (fx->abort(e))
+        return;
+    auto stop = [] { return false; };
+#else
+    auto stop = [e] { return fx->abort(e); };
+#endif
+    auto stats = processFrame(src, dst, area, decode, l, profile, view, stop, HostSchedule{}, map.get());
 #ifdef DCINE_SCOPE
     int w = dst.bounds[2] - dst.bounds[0], h = dst.bounds[3] - dst.bounds[1];
     if (map && stats.n && stats.n == uint64_t(w) * h && !fx->abort(e)) {
@@ -303,7 +337,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 4, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 5, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

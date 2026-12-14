@@ -128,7 +128,7 @@ Leave **Live** highlighted. Time runs from left to right. Forward playback moves
 
 - **All** fits the host’s reported timeline range when available and consistent with the measured frames. Otherwise it fits the observed range, expanding as you visit new times.
 - **30 sec** and **5 sec** show detail around the cursor. The visible interval moves with you and stops scrolling at the ends where possible.
-- **TC** means the plugin is reading the [OpenFX timeline clock](https://openfx.readthedocs.io/en/latest/Reference/suites/ofxTimeLineSuiteReference.html). A cached frame can recall its stored reading without a new render. **Render** means the host clock is unavailable. The cursor then follows frame requests or host time notifications. A cached seek with neither event cannot move it.
+- **TC** means the plugin is reading the [OpenFX timeline clock](https://openfx.readthedocs.io/en/latest/Reference/suites/ofxTimeLineSuiteReference.html). A cached frame can recall its stored reading without a new render. **Render** means the host clock is unavailable. The cursor then follows completed renders or host time notifications. It holds the last completed reading while the next frame is being measured. The OpenFX clock may have an offset from the Edit timeline. A cached seek with neither event cannot move it.
 - Drag a graph, click a maximum or use the arrows to enter **Review**. This holds the scope cursor independently while new measurements continue. The arrows step between recorded frames. Click **Live** to return to the host position. The scope never moves Resolve’s playhead.
 
 ### Try a backwards jump

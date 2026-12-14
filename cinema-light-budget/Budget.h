@@ -27,25 +27,29 @@ inline double encode(double nits) {
 struct Decoder {
     int input;
     double white;
-    static float pq(float v) {
+    static const float *pqTable() {
         static const auto lut = []() {
             std::array<float, 65537> t{};
             for (int i = 0; i <= 65536; i++)
                 t[i] = float(decode(i / 65536.));
             return t;
         }();
+        return lut.data();
+    }
+    static float pq(float v, const float *lut) {
         float x = std::clamp(v, 0.f, 1.f) * 65536;
         int i = std::min(65535, int(x));
         return lut[i] + (x - i) * (lut[i + 1] - lut[i]);
     }
-    float luminance(const float *p) const {
+    float luminance(const float *p) const { return luminance(p, input <= XYZPQ ? pqTable() : nullptr); }
+    float luminance(const float *p, const float *lut) const {
         if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2]))
             return 0;
         if (input == XYZPQ)
-            return pq(p[1]);
+            return pq(p[1], lut);
         auto channel = [&](float x) {
             if (input <= P3PQ)
-                return pq(x);
+                return pq(x, lut);
             if (input == Gamma26)
                 return 48.f * std::pow(std::max(0.f, x), 2.6f);
             return float(white) * x;

@@ -23,6 +23,8 @@ Start with a two-channel advert and create a six-channel mix whose voice-over st
 
 Click the musical note for **Fairlight**, then **Mixer**. Show the **Effects** row in the mixer options. Click **+** on the chosen 5.1 strip, find **D-Cine Stereo Upmix** under the VST3 effects and open the insert editor. Put [D-Cine Leq(m)](loudness.md) later in the signal path.
 
+If Fairlight shows signal but the plugin meters stay blank or freeze partway through playback, check where you inserted the effects. We saw this with clip effects on macOS. Bypass the clip copies and put Upmix in slot 1 and Leq(m) in slot 2 on the 5.1 mixer track. Reset Leq(m), play the marked range once and check that Duration matches the programme length. Fairlight can keep playing silence beyond the last clip.
+
 ![Resolve page bar with Fairlight between Color and Deliver](images/pages.webp)
 
 ![The actual Upmix editor in the Mac test host. Stereo inputs are on the left and the six outputs are on the right](images/DCineUpmix.webp)

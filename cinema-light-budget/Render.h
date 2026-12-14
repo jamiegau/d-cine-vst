@@ -16,10 +16,21 @@ Stats processFrame(Image src, Image dst, const int *area, Decoder decode, Limits
               : decode.input == Gamma26 ? 1.f
                                         : float(65 / decode.white);
     auto &b = dst.bounds;
+    // Resolve delivers full RGBA frames in the common pass-through case.
+    // Fetch the PQ table once, never inside the RGB loop. Each worker owns
+    // entire map rows and accumulates into private memory until the reduction.
+    const float *lut = decode.input <= XYZPQ && (view != 4 || map) ? Decoder::pqTable() : nullptr;
+    const bool full = (view == 4 || view == 0) && src.contains(b[0], b[1]) &&
+                      src.contains(b[2] - 1, b[3] - 1) && area[0] <= b[0] && area[1] <= b[1] &&
+                      area[2] >= b[2] && area[3] >= b[3];
+    const int width = b[2] - b[0];
+    std::array<int, columns + 1> edges{};
+    if (full && map)
+        for (int i = 0; i <= columns; ++i)
+            edges[i] = (width * i + columns - 1) / columns;
     std::array<Stats, 16> bands{};
     auto work = [&](unsigned index, unsigned count) {
-        auto &part = bands[index];
-        part = Stats{l};
+        Stats part{l};
         int height = b[3] - b[1];
         auto boundary = [&](unsigned i) {
             return b[1] + (map ? (height * (rows * int(i) / int(count)) + rows - 1) / rows
@@ -29,13 +40,34 @@ Stats processFrame(Image src, Image dst, const int *area, Decoder decode, Limits
         for (int y = start; y < end; y++) {
             if ((y & 63) == 0 && abortRender())
                 return;
+            if (full) {
+                auto *in = src.pixel(b[0], y);
+                auto *out = dst.pixel(b[0], y);
+                if (out != in)
+                    std::memcpy(out, in, size_t(width) * 4 * sizeof(float));
+                if (view == 4 && !map)
+                    continue;
+                // Group pixels by destination tile to avoid two integer divides
+                // per pixel. Still measure every sample, including single hot pixels.
+                int row = (y - b[1]) * rows / height;
+                for (int c = 0; c < (map ? columns : 1); ++c) {
+                    int endX = map ? edges[c + 1] : width;
+                    for (int x = edges[c]; x < endX; ++x, in += 4) {
+                        float Y = decode.luminance(in, lut);
+                        part.push(Y, decode.invalid(in));
+                        if (map)
+                            map->add(c, row, Y, l);
+                    }
+                }
+                continue;
+            }
             for (int x = b[0]; x < b[2]; x++) {
                 const float empty[4]{};
                 auto *p = src.contains(x, y) ? src.pixel(x, y) : empty;
                 float Y = 0;
                 bool invalid = false;
                 if (view != 4 || map) {
-                    Y = decode.luminance(p);
+                    Y = decode.luminance(p, lut);
                     invalid = decode.invalid(p);
                     part.push(Y, invalid);
                     if (map)
@@ -69,6 +101,7 @@ Stats processFrame(Image src, Image dst, const int *area, Decoder decode, Limits
                 }
             }
         }
+        bands[index] = part;
     };
     schedule(work);
     for (auto &part : bands)
