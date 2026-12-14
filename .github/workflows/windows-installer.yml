@@ -65,3 +65,9 @@ jobs:
       - name: Click Exit, Install, Install again and Replace on the real dialogs
         run: python tests/windows_dialogs.py
         shell: cmd
+      - name: Save dialog screenshots for the installation guide
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-dialogs
+          path: '*-exit.png'
+          retention-days: 7

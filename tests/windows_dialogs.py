@@ -33,6 +33,35 @@ def children(parent=None):
     return titles
 
 
+def capture(hwnd, tag):
+    # Capture only this test's MSI dialog, including on a non-interactive CI desktop.
+    source = r"""
+    Add-Type -AssemblyName System.Drawing
+    Add-Type -TypeDefinition @'
+    using System;
+    using System.Runtime.InteropServices;
+    public class WindowCapture {
+        [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
+        [StructLayout(LayoutKind.Sequential)] public struct Rect {public int left,top,right,bottom;}
+    }
+'@
+    $h = [IntPtr]HANDLE_VALUE
+    $r = New-Object WindowCapture+Rect
+    if (![WindowCapture]::GetWindowRect($h,[ref]$r)) { exit 1 }
+    $bitmap = New-Object System.Drawing.Bitmap(($r.right-$r.left),($r.bottom-$r.top))
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $dc = $graphics.GetHdc()
+    $ok = [WindowCapture]::PrintWindow($h,$dc,2)
+    $graphics.ReleaseHdc($dc)
+    if (!$ok) { exit 1 }
+    $bitmap.Save((Join-Path (Get-Location) 'FILE_NAME'),[System.Drawing.Imaging.ImageFormat]::Png)
+    """
+    subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+                    source.replace('HANDLE_VALUE', str(hwnd.value)).replace('FILE_NAME', tag + '.png')],
+                   timeout=12, check=True)
+
+
 def choose(label, click, expected, tag):
     log = Path(tag + '.log')
     proc = subprocess.Popen(["msiexec.exe", "/i", str(current), "/norestart", "/L*v", str(log.resolve())])
@@ -49,6 +78,8 @@ def choose(label, click, expected, tag):
                         assert any('0.7.1' in text for text in seen), seen
                     if label == 'Install again':
                         assert any(version in text for text in seen)
+                    if click == 'Exit':
+                        capture(title, tag)
                     ui.PostMessageW(items[click], 0x00F5, 0, 0)  # BM_CLICK
                     assert proc.wait(timeout=45) == expected, proc.returncode
                     return
