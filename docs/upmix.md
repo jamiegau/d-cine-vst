@@ -2,6 +2,8 @@
 
 Start with a two-channel advert and create a six-channel mix whose voice-over stays near the screen centre. The effect estimates what the two channels have in common. A mono guitar can move with the voice, and an off-centre voice can stay in the fronts. If separate dialogue, music and effects stems exist, mix from those for direct control.
 
+On Mac and Windows, click **Help** at the top right for a guide to the controls. **Close** returns to the meters. **D-CINE.NET** opens the [Cine Post Prod Tools introduction](intro.md) in your browser.
+
 ## 1. Make a six-channel route in Fairlight
 
 **Can I insert it on the imported stereo A1?** A stereo-only mixer strip can restrict the output to two channels. In Resolve give the insert a standard 5.1 track or bus, feed it only left and right, and carry all six channels through the delivery bus. Changing the final bus alone cannot recover channels lost earlier.

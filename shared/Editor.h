@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #pragma once
-#include "Canvas.h"
+#include "Brand.h"
 #include "Panel.h"
 #ifdef DCineUpmix
 #include "stereo-upmix/Presets.h"
@@ -90,7 +90,7 @@ class Editor : public EditorView {
 #endif
         if (bypass)
             g.text(274, 16, 12, orange, "Bypassed", true);
-        g.text(616, 16, 12, dim, "D-CINE", true);
+        brand(g, 553, 10);
         if (dialog == None || dialog == Help)
             button(g, 689, 7, 72, dialog == Help ? "Close" : "Help", ink, card);
     }
@@ -365,6 +365,11 @@ class Editor : public EditorView {
     }
     void down(int x, int y, bool reset) {
         up();
+        if (x >= 553 && x < 553 + brandWidth && y >= 10 && y < 38) {
+            if (!reset)
+                openTools();
+            return;
+        }
         if (y >= 7 && y < 41 && x >= 689 && x < 761 && (dialog == None || dialog == Help)) {
             dialog = dialog == Help ? None : Help;
             return;

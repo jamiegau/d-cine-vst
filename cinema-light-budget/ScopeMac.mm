@@ -105,7 +105,10 @@ static NSMutableSet<NSWindow *> *windows;
     self.needsDisplay = YES;
 }
 - (void)keyDown:(NSEvent *)e {
-    if (e.keyCode == 123 || e.keyCode == 124) {
+    if (model->help && e.keyCode == 53) {
+        model->setHelp(false);
+        self.needsDisplay = YES;
+    } else if (e.keyCode == 123 || e.keyCode == 124) {
         model->step(e.keyCode == 123 ? -1 : 1);
         self.needsDisplay = YES;
     } else
@@ -160,6 +163,7 @@ void cinema::openScope(std::shared_ptr<Feed> feed) {
               display:NO];
       auto view = [[DCineScopeView alloc] initWithFrame:panel.contentView.bounds];
       view->model = std::make_unique<ScopeView>(feed);
+      view->model->openWebsite = dcine::openTools;
       connectResolve(*view->model);
       panel.contentView = view;
       panel.delegate = view;

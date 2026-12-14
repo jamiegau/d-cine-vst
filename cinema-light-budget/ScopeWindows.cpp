@@ -172,6 +172,10 @@ LRESULT CALLBACK procedure(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
         v->move(short(LOWORD(lp)));
         break;
     case WM_KEYDOWN:
+        if (v->help && wp == VK_ESCAPE) {
+            v->setHelp(false);
+            break;
+        }
         if (wp != VK_LEFT && wp != VK_RIGHT)
             return DefWindowProcW(window, msg, wp, lp);
         v->step(wp == VK_LEFT ? -1 : 1);
@@ -223,6 +227,7 @@ struct Start {
 };
 void run(Start &start) {
     ScopeView view(start.feed);
+    view.openWebsite = dcine::openTools;
     connectResolve(view);
     std::wstring name = L"DCineLightBudget" + std::to_wstring(GetCurrentThreadId());
     WNDCLASSW cls{};

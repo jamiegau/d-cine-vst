@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
 """Build versioned archives, embedding an exact inventory in each installer."""
 from windows_msi import make_msi
+from mac_installer import make_app
 import hashlib
 import re
 import subprocess
@@ -83,12 +84,17 @@ def package(platform):
                       args + '\r\nexit /b %errorlevel%\r\n', True)
         else:
             code = (installers / "deploy.sh").read_text().replace("@FILES@", "\n".join(files))
-            write("deploy.sh", code.replace("@HOST@", "Darwin-arm64" if platform == "mac" else "Linux-x86_64"))
+            code = code.replace("@HOST@", "Darwin-arm64" if platform == "mac" else "Linux-x86_64")
+            write("deploy.sh", code)
+            if platform == "mac":
+                make_app(root, version, source, code, write)
             for job in ("Install", "Uninstall"):
                 wrapper = f'''#!/bin/bash
 # SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
 exec /bin/bash "$(dirname "$0")/deploy.sh" {job.lower()}
 '''
+                if platform == "mac" and job == "Install":
+                    wrapper = wrapper.replace('exec /bin/bash', 'if [[ -z ${DESTDIR:-} ]]; then exec /usr/bin/open "$(dirname "$0")/D-Cine Installer.app"; fi\nexec /bin/bash')
                 write(f"{job}.{suffix}", wrapper, True)
     with ZipFile(output) as archive:
         if archive.testzip():

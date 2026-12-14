@@ -123,7 +123,7 @@ struct History {
 };
 
 struct Feed {
-    std::atomic<bool> active{false}, dead{false}, raise{false};
+    std::atomic<bool> active{false}, dead{false}, raise{false}, showHelp{false};
     History history;
     std::mutex mutex;
     std::deque<Sample> pending;

@@ -2,7 +2,7 @@
 
 A small reflection and a full-screen white price card can have the same peak. The price card needs much more light. D-Cine Light Budget shows the brightest pixel, the average across the frame and which limit is closest over time. Use it to find the shots to review on the target display.
 
-![Resolve Light Budget scope showing a complete 721-frame pass. The top trace is peak, the middle is frame average and the bottom is budget used](images/scope.webp)
+![Light Budget in the Mac OpenFX test host after a complete 120-frame pass. The top trace is peak, the middle is frame average and the bottom is budget used](images/scope.webp)
 
 This walkthrough follows a conventional 48-nit SDR cinema advert into a PQ monitoring timeline. It also covers already-mastered PQ material and a direct-view LED check. The projection model is an independent estimate. Confirm the final grade on the intended display using the facility’s approved tools.
 
@@ -96,6 +96,8 @@ Select the adjustment clip. Open **Inspector → Effects → Open FX**. Expand t
 
 ![Open FX Inspector with Open Light Budget Scope, input, display and six editable values](images/inspector.webp)
 
+**Light Budget Help** in the Inspector opens the quick guide directly. It preserves your selected Display mode. If your Inspector differs from the earlier Resolve capture above, look just below **Open Light Budget Scope**.
+
 ## 6. Measure before correcting
 
 Park on a frame containing a known neutral highlight. Record timecode, Peak nits and Mean nits. In this trimmed 24 fps test the comparison frame is **01:00:18:09**. Independent decoding of frame 441 gave approximately **48.03 nits** peak Y and **0.55 nits** mean. Resolve’s PQ monitoring path initially showed **100.2** and **1.2**.
@@ -122,7 +124,7 @@ The 4,096-entry 1D LUT decodes each PQ RGB component to linear light, multiplies
 
 On Mac and Windows click **Open Light Budget Scope** in the Inspector. The window opens separately and changes Display to **Pass through**. Move it to another display or resize it. Keep it open while Resolve renders. Linux uses the panel and overlays instead.
 
-![The three time-aligned traces in Resolve. The footer shows 721 frames analysed, zero missing and zero over limit](images/scope.webp)
+![Earlier Resolve capture of a complete DCP check. The footer shows 721 frames analysed, zero missing and zero over limit. Version 0.8 adds Help and D-CINE.NET in the header.](images/resolve-721.webp)
 
 ### Follow the timeline
 
@@ -133,6 +135,12 @@ Leave **Live** highlighted. Time runs from left to right. Forward playback moves
 - **TC** means the plugin is reading the [OpenFX timeline clock](https://openfx.readthedocs.io/en/latest/Reference/suites/ofxTimeLineSuiteReference.html). A cached frame can recall its stored reading without a new render. **Render** means the host clock is unavailable. The cursor then follows completed renders or host time notifications. It holds the last completed reading while the next frame is being measured. The OpenFX clock may have an offset from the Edit timeline. A cached seek with neither event cannot move it.
 - **Link** controls the other direction. With **Link** highlighted, click any trace or drag across it to move Resolve to the selected frame. Click a **Max** box to inspect the brightest or most demanding frame. The arrows step between measured frames. During a fast drag the scope sends fewer requests and keeps the latest position.
 - Turn **Link** off for independent **Review**. Moving the graph cursor then leaves Resolve parked. **Live** resumes following the timeline. Switching **Link** back on takes effect on the next graph selection.
+
+### Open the quick guide
+
+Click **Help** in the top right of the scope, even before the first frame arrives. The dialog covers graph navigation, the three maps, threshold settings and display modes. **Close** or **Esc** returns to the graphs. Measurements continue while you read. The **D-CINE.NET** badge opens the suite’s [introductory page](intro.md) in your browser.
+
+![Light Budget Help with graph controls on the left and the Inspector settings and risk maps on the right](images/scope-help.webp)
 
 ### When the playhead stays put
 
@@ -168,7 +176,7 @@ These three captures show the actual Mac scope in an OpenFX test host. In a five
 
 ### Recalculate just one shot
 
-Change a shot on V1, leave the same V2 scope open and replay the affected range. A new full frame replaces just that timecode, including the maps. Maxima and the number of frames over limit are recalculated from the current readings. Seeking alone leaves the measurements unchanged. On a cache hit the old reading can remain until Resolve actually renders that frame again. If needed, disable render caching for the review pass.
+Change a shot on V1, leave the same V2 scope open and replay the affected range. A new full frame replaces just that timecode, including the maps. Maxima and the number of frames over limit are recalculated from the current readings. Moving the scope cursor in independent Review leaves measurements unchanged. A linked seek can request a new frame from Resolve. On a cache hit the old reading can remain until Resolve actually renders that frame again. If needed, disable render caching for the review pass.
 
 Resolve may render ahead or out of order. Each of those renders updates its own timecode. With **TC** active the cursor stays with the playhead. The scope cannot distinguish a deliberate playback render from a host background render.
 

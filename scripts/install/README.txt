@@ -8,19 +8,24 @@ SHA-256 against the matching SHA256SUMS. Keep this folder for removal.
 These builds are unsigned on Windows and ad hoc signed on Apple silicon.
 Only run files from a trusted release and follow your organisation's policy.
 
-macOS on Apple silicon: in Terminal change to this extracted folder and
-run bash Install.command. Supply the administrator password when prompted.
-Windows x64: double-click the MSI or Install.cmd and approve installation.
-No PowerShell or policy changes are needed. If an old deploy.ps1 was blocked
-before it ran, there is nothing to remove from that attempt. If you already
-have older copies, see the migration steps in docs/download.html.
-Linux x64: from this directory run bash Install.sh. sudo is required.
+On Apple silicon double-click D-Cine Installer.app. Continue in Apple’s
+Installer on your startup disk. If you see a warning about user copies,
+move only your old D-Cine copies outside the user plugin scan folders.
+Windows x64 users can double-click the MSI or Install.cmd. No PowerShell
+scripts or changes to execution policy are required.
 
-This package uses Install.@EXT@ and Uninstall.@EXT@. Remove an earlier
-version with its own uninstaller first. Back up manual copies and move
-them outside the plugin scan paths to prevent conflicts. Files with
-different contents stop installation. The installers use system locations.
-See docs/download.md for paths, troubleshooting and manual installation.
+First install       Choose Install.
+Different version   Check the versions and choose Replace to switch.
+Same version        Choose Install again to reinstall or repair.
+Exit                Leave the installation untouched.
+
+Close Resolve first and approve the system administrator prompt only
+for a verified download. The Mac app is unnotarised. Its embedded package
+and the Windows installer are unsigned. Back up any manually copied or
+modified files before replacing them. See docs/download.html for details.
+
+On Linux remove an earlier version using its matching Uninstall.sh, then
+run bash Install.sh from this folder. The installer uses sudo.
 
 Restart Resolve. Check Preferences > System > Audio Plugins and enable
 D-Cine Leq(m) and Stereo Upmix. On Edit, find D-Cine Light Budget under
@@ -33,7 +38,9 @@ Leq(m) defaults to Follow and 10 s Short Term. Reset before each full
 programme pass. Follow accumulates across loops. Choose New pass to
 restart on each loop. See docs/loudness.html for comparison with WLM.
 
-Light Budget on Mac and Windows: leave LIVE enabled to follow the playhead.
+Use Help on any native panel. Click D-CINE.NET for the online guide.
+In Light Budget, LINK moves Resolve when you click or drag a graph.
+Turn LINK off for independent review. LIVE follows the playhead.
 TC uses the host timeline clock. Render follows host requests if the clock
 is unavailable. A seek recalls a stored reading. Only rendered frames are
 updated. Reopening the scope on the same instance keeps history in memory.
@@ -41,7 +48,7 @@ See docs/hdr-light-budget.html for the illustrated reverse playback example.
 
 To remove, quit Resolve. On Windows use Settings > Apps > Installed apps >
 D-Cine Post Production Tools > Uninstall, or double-click Uninstall.cmd.
-On Mac and Linux run the matching Uninstall script from the ZIP folder.
+On Mac double-click Uninstall.command. On Linux run bash Uninstall.sh.
 Back up modified package files before removal. Personal presets are separate.
 Back up projects using the plugins and LUT before removal. Reopen Resolve
 and refresh the LUT list. Linux uses generic host controls without the

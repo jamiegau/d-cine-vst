@@ -164,6 +164,7 @@ void context(Effect e) {
     };
 #ifdef DCINE_SCOPE
     define(kOfxParamTypePushButton, "scope", "Open Light Budget Scope");
+    define(kOfxParamTypePushButton, "scopeHelp", "Light Budget Help");
 #endif
     list(
         "profile", "Load starting values",
@@ -202,14 +203,17 @@ void changed(Effect e, Props args) {
             (*session(e))->seek(std::llround(t));
         return;
     }
-    if (same(reason, kOfxChangeUserEdited) && same(key, "scope")) {
+    bool help = same(key, "scopeHelp");
+    if (same(reason, kOfxChangeUserEdited) && (same(key, "scope") || help)) {
         auto feed = *session(e);
+        feed->showHelp = help;
         if (!feed->active.exchange(true)) {
             connectClock(e, args, feed);
             openScope(feed);
         } else
             feed->raise = true;
-        check(parameters->paramSetValue(param(e, "view"), 4));
+        if (!help)
+            check(parameters->paramSetValue(param(e, "view"), 4));
         return;
     }
 #endif
@@ -337,7 +341,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
         return kOfxStatFailed;
     }
 }
-OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 6, setHost, entry};
+OfxPlugin plugin{kOfxImageEffectPluginApi, 1, "audio.dcine.lightbudget", 1, 7, setHost, entry};
 } // namespace
 extern "C" {
 OfxExport int OfxGetNumberOfPlugins() {

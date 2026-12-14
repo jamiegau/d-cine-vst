@@ -208,6 +208,21 @@ int main() {
     view.refresh();
     EXPECT(requests.size() == 4 && requests.back() == 1);
     view.refresh();
+    int links = 0;
+    view.openWebsite = [&] { ++links; };
+    view.down(view.panelWidth - 50, 25);
+    EXPECT(view.help);
+    view.down(690, 20); // Modal Help blocks Clear, step and graph activation.
+    view.step(1);
+    view.down(view.left + 9, 100);
+    EXPECT(view.help && !view.drag && !view.history.samples.empty() && !view.pendingSeek);
+    view.down(view.panelWidth - 180, 25);
+    EXPECT(links == 1);
+    view.down(view.panelWidth - 50, 25);
+    EXPECT(!view.help);
+    feed->showHelp = true;
+    EXPECT(view.refresh() && view.help);
+    view.setHelp(false);
     view.down(690, 20);
     EXPECT(view.history.samples.empty());
 }

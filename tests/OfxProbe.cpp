@@ -248,9 +248,9 @@ int main(int argc, char **argv) {
     call(kOfxActionLoad);
     call(kOfxActionDescribe);
     call(kOfxImageEffectActionDescribeInContext);
-    REQUIRE(e.controls.params.size() == 10);
-    for (auto name :
-         {"profile", "encoding", "view", "peak", "mean", "floor", "diffuse", "extra", "white"})
+    REQUIRE(e.controls.params.size() == 11);
+    for (auto name : {"scope", "scopeHelp", "profile", "encoding", "view", "peak", "mean", "floor",
+                      "diffuse", "extra", "white"})
         REQUIRE(!e.controls.params.at(name).props.strings.at(kOfxPropLabel).empty());
     // Resolve requires explicit success for instance creation before any render.
     REQUIRE(plug->mainEntry(kOfxActionCreateInstance, &e, nullptr, nullptr) == kOfxStatOK);
@@ -262,9 +262,7 @@ int main(int argc, char **argv) {
     args.number = playhead;
     call(kOfxActionInstanceChanged);
     set(&e.controls.params.at("encoding"), 3); // linear Rec.2020, unity = 100 nits
-    for (int f = 0; f < 120; ++f) {
-        if (f >= 48 && f < 72)
-            continue;
+    auto drawFrame = [&](int f) {
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
                 auto p = &src[4 * (y * w + x)];
@@ -277,7 +275,10 @@ int main(int argc, char **argv) {
         args.number = 86400 + f;
         call(kOfxImageEffectActionRender);
         REQUIRE(out == src);
-    }
+    };
+    for (int f = 0; f < 120; ++f)
+        if (f < 48 || f >= 72)
+            drawFrame(f);
     // Three playhead moves, zero renders. The middle one lands in an unanalysed gap.
     pumpScope(); // Let the asynchronous window creation register its timer.
     playhead = 86490;
@@ -286,6 +287,15 @@ int main(int argc, char **argv) {
     REQUIRE(captureScope("timeline-gap.png", 60. / 119));
     playhead = 86421;
     REQUIRE(captureScope("timeline-early.png", 21. / 119));
+    for (int f = 48; f < 72; ++f)
+        drawFrame(f);
+    playhead = 86490;
+    REQUIRE(captureScope("scope.png", 90. / 119));
+    set(&e.controls.params.at("view"), 2);
+    args.strings[kOfxPropName] = "scopeHelp";
+    call(kOfxActionInstanceChanged);
+    REQUIRE(e.controls.params.at("view").props.number == 2);
+    REQUIRE(captureScope("scope-help.png", -1));
 #else
     // A 280-nit patch occupies exactly 10 percent of a black PQ frame.
     double v = std::pow(.028, 2610. / 16384.);

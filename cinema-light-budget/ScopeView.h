@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #pragma once
+#include "../shared/Brand.h"
 #include "../shared/Canvas.h"
 #include "Scope.h"
+#include "ScopeHelp.h"
 #include <chrono>
 #include <cstdio>
 #include <functional>
@@ -37,7 +39,14 @@ struct ScopeView {
     static constexpr int colours[] = {0xffc174, 0x70d2ed, 0xa7d99e};
     int zoom = 0, left = 235, right = 0, rowHeight = 0;
     FrameNo cursor = 0, first = 0, last = 1;
-    bool live = true, drag = false;
+    bool live = true, drag = false, help = false;
+    int panelWidth = 1190;
+    std::function<void()> openWebsite;
+    void setHelp(bool visible) {
+        help = visible;
+        drag = false;
+        cancelSeek();
+    }
     // Keep only the newest destination when a drag outpaces Resolve.
     using Clock = std::chrono::steady_clock;
     std::function<bool(FrameNo, int)> startSeek;
@@ -84,6 +93,9 @@ struct ScopeView {
         return true;
     }
     bool refresh() {
+        bool requested = feed->showHelp.exchange(false);
+        if (requested)
+            setHelp(true);
         auto previous = cursor;
         auto source = position.fromHost;
         auto batch = feed->take(position);
@@ -99,7 +111,8 @@ struct ScopeView {
         auto changed = serviceSeek();
         if (live && !changed)
             cursor = position.frame;
-        return changed || !batch.empty() || previous != cursor || source != position.fromHost;
+        return requested || changed || !batch.empty() || previous != cursor ||
+               source != position.fromHost;
     }
     Range extent() const {
         auto &m = history.samples;
@@ -122,6 +135,8 @@ struct ScopeView {
         }
     }
     void step(int d) {
+        if (help)
+            return;
         auto &m = history.samples;
         if (m.empty())
             return;
@@ -143,6 +158,17 @@ struct ScopeView {
     }
     void down(int x, int y) {
         drag = false;
+        if (y >= 14 && y < 47 && x >= panelWidth - 85 && x < panelWidth - 16) {
+            setHelp(!help);
+            return;
+        }
+        if (y >= 16 && y < 44 && x >= panelWidth - 217 && x < panelWidth - 97) {
+            if (openWebsite)
+                openWebsite();
+            return;
+        }
+        if (help)
+            return;
         if (y >= 14 && y < 48) {
             if (x >= 214 && x < 289) {
                 cancelSeek();
@@ -176,6 +202,7 @@ struct ScopeView {
         }
     }
     void paint(Canvas &g, int w, int h, Bitmap bitmap) {
+        panelWidth = w;
         g.box(0, 0, w, h, bg);
         g.box(0, 0, w, 60, 0x303136);
         g.box(0, 59, w, 1, 0x151619);
@@ -196,6 +223,12 @@ struct ScopeView {
         button(656, 77, "Clear", false);
         if (startSeek)
             button(745, 73, "LINK", linked);
+        dcine::brand(g, w - 217, 16);
+        button(w - 85, 69, help ? "Close" : "Help", help);
+        if (help) {
+            paintHelp(g, w, h);
+            return;
+        }
         auto &m = history.samples;
         if (m.empty()) {
             g.label(w / 2, h / 2 - 30, 22, ink, "Waiting for a frame", true);
@@ -214,8 +247,9 @@ struct ScopeView {
                 l.diffuse == p.diffuse && l.highlights == p.highlights)
                 name = names[i];
         }
-        g.text(startSeek ? 830 : 758, 22, 13, dim, name.c_str(), true);
-        g.text(w - 213, 19, 17, live ? ink : accent,
+        if (w >= 1430)
+            g.text(833, 22, 12, dim, name.c_str(), true);
+        g.text(w - 363, 22, 13, live ? ink : accent,
                format("%s   %s",
                       pendingSeek || inFlight ? "Seek"
                       : !live                 ? "Review"

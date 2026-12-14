@@ -2,6 +2,8 @@
 
 Use **D-Cine Leq(m)** to measure a whole cinema advert against the limit supplied by the distributor. The plugin passes the audio through unchanged. Its target changes the comparison on screen. It never turns the mix up or down.
 
+On Mac and Windows, click **Help** at the top right for a guide to the controls. **Close** returns to the meters. **D-CINE.NET** opens the [Cine Post Prod Tools introduction](intro.md) in your browser.
+
 ## 1. Find the programme path
 
 Open the **Fairlight** page with the musical note at the bottom of Resolve. Open **Mixer** at the top right. Play a line of voice-over. Identify the strip carrying the finished mix and follow it through to the bus you intend to export.

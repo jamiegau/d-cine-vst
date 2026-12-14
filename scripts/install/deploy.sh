@@ -39,6 +39,7 @@ check_path() {
 }
 check_path "$state"
 process() {
+    local actual prior=""
     local parent="$1" name="$2" src="$3" expected="$4" perm="$5" dest marker p
     dest="$parent/$name"
     marker="$state/${name//\//_}-$expected"
@@ -47,13 +48,30 @@ process() {
     if [[ $mode == install ]]; then
         [[ -f $src && ! -L $src && $(hash "$src") == "$expected" ]] || fail "Missing or damaged $src"
         if [[ -e $dest ]]; then
-            [[ -f $dest && $(hash "$dest") == "$expected" ]] || fail "Back up and move existing file first: $dest"
-            return 0
+            [[ -f $dest ]] || fail "Unexpected directory at $dest"
+            actual=$(hash "$dest")
+            prior="$state/${name//\//_}-$actual"
+            # A matching receipt proves the previous installer owned these bytes.
+            # Leave identical manual copies unclaimed. Refuse changed files.
+            if [[ ! -f $prior || -L $prior ]]; then
+                [[ $actual == "$expected" ]] || fail "Back up and move existing file first: $dest"
+                return 0
+            fi
+            if [[ '@HOST@' != Darwin-* ]]; then
+                [[ $actual == "$expected" ]] || fail "Uninstall the previous release first."
+                return 0
+            fi
         fi
         [[ $phase == apply ]] || return 0
         mkdir -p "$state" "${dest%/*}"
-        install -m "$perm" "$src" "$dest"
+        # Prepare the replacement beside the target. A failed copy leaves the
+        # original file intact, and the final rename is on the same filesystem.
+        local staged
+        staged=$(mktemp "${dest%/*}/.dcine.XXXXXXXX")
+        install -m "$perm" "$src" "$staged" || { rm -f "$staged"; fail "Cannot stage $dest"; }
+        mv -f "$staged" "$dest"
         touch "$marker"
+        if [[ -n $prior && $prior != "$marker" ]]; then rm -f "$prior"; fi
         echo "Installed $dest"
     elif [[ -f $marker && $phase == apply ]]; then
         if [[ -e $dest ]]; then

@@ -28,6 +28,8 @@ bool captureScope(const char *name, double fraction) {
             NSData *data = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
             if (![data writeToFile:[NSString stringWithUTF8String:name] atomically:YES])
                 return false;
+            if (fraction < 0)
+                return true;
             auto width = view.bounds.size.width, height = view.bounds.size.height;
             int row = (int(height) - 160) / 3;
             int right = int(width) - std::min(int(width) / 4, (row - 62) * 16 / 9) - 74;
