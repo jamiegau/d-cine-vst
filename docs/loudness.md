@@ -2,7 +2,7 @@
 
 Use **D-Cine Leq(m)** to measure a whole cinema advert against the limit supplied by the distributor. The plugin passes the audio through unchanged. Its target changes the comparison on screen. It never turns the mix up or down.
 
-On Mac and Windows, click **Help** at the top right for a guide to the controls. **Close** returns to the meters. **D-CINE.NET** opens the [Cine Post Prod Tools introduction](intro.md) in your browser.
+On Mac and Windows the header shows the loaded version beside **D-CINE.NET**. Look for **v0.8.1** in this release. Click **Help** at the top right for a guide to the controls. The version stays visible. **Close** returns to the meters. **D-CINE.NET** opens the [Cine Post Prod Tools introduction](intro.md) in your browser.
 
 ## 1. Find the programme path
 

@@ -1,6 +1,6 @@
 # D-Cine · Cine Post Prod Tools
 
-[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.8.0](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.0) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.8.1](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.1) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
 
 Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
 
@@ -18,11 +18,11 @@ Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci
 
 Quit Resolve and all plugin hosts. Use the [download and removal guide](docs/download.md) for checksums, scan paths and legacy installations.
 
-- **Windows x64** — double-click the [MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.0/D-Cine-0.8.0-Windows-x64.msi). Remove it in Installed apps. The Windows ZIP adds the manual, raw bundles and optional CMD launchers.
-- **Apple silicon** — extract the [Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.0/D-Cine-0.8.0-macOS-arm64.zip), double-click **D-Cine Installer.app** and continue in Apple’s Installer on the startup disk. Keep **Uninstall.command** for removal.
-- **Linux x64** — extract the [Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.0/D-Cine-0.8.0-Linux-x64.zip) and run `bash Install.sh`. Remove with the matching `bash Uninstall.sh` before upgrading.
+- **Windows x64** — double-click the [MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Windows-x64.msi). Remove it in Installed apps. The Windows ZIP adds the manual, raw bundles and optional CMD launchers.
+- **Apple silicon** — extract the [Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-macOS-arm64.zip), double-click **D-Cine Installer.app** and continue in Apple’s Installer on the startup disk. Keep **Uninstall.command** for removal.
+- **Linux x64** — extract the [Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Linux-x64.zip) and run `bash Install.sh`. Remove with the matching `bash Uninstall.sh` before upgrading.
 
-Windows and Mac show **Install** on first use. When an existing version is detected, check both numbers and choose **Replace**, or **Install again** for the same version. **Exit** leaves the current installation untouched. The Mac installer preserves manual and modified files and reports conflicts. Check for old user-level copies. The Windows packages and embedded Mac package are unsigned. The Apple silicon app is ad hoc signed and unnotarised. Verify the [release checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.0/SHA256SUMS) before installing.
+Windows and Mac show **Install** on first use. When an existing version is detected, check both numbers and choose **Replace**, or **Install again** for the same version. **Exit** leaves the current installation untouched. The Mac installer preserves manual and modified files and reports conflicts. Check for old user-level copies. The Windows packages and embedded Mac package are unsigned. The Apple silicon app is ad hoc signed and unnotarised. Verify the [release checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/SHA256SUMS) before installing.
 
 Every ZIP includes **docs/intro.html** for offline use.
 
@@ -30,7 +30,9 @@ The included [48-nit LUT](lut/DCine-PQ-SDR-100-to-Cinema-48.cube) is for a verif
 
 ## Editor controls on Mac and Windows
 
-The top-left switch enables or bypasses the effect. Drag a dial or its numeric field up or right to increase the value. Hold Shift for fine adjustment and double-click to restore the default. Each native panel includes **Help** and a clickable **D-CINE.NET** badge for the online suite guide. Light Budget also offers **Light Budget Help** from the OpenFX Inspector.
+The open window shows the running build even during playback and while reading Help. Look for **v0.8.1** beside **D-CINE.NET** in either VST3 or below **Light Budget** in the scope. If the number differs or is missing, restart the host and check for duplicate copies in its scan folders.
+
+In either VST3 the top-left switch enables or bypasses the effect. Drag a dial or its numeric field up or right to increase the value. Hold Shift for fine adjustment and double-click to restore the default. Each native panel includes **Help** and a clickable **D-CINE.NET** badge for the online suite guide. Light Budget also offers **Light Budget Help** from the OpenFX Inspector.
 
 The stereo inputs, six outputs and loudness meter’s sample peak use the WA player scale from −60 to 0 dBFS. The green band ends at −18 dBFS. Yellow starts at −18 dBFS and red starts at −6 dBFS. A pink outline marks peaks at or above 0 dBFS. The band boundaries stay fixed as the bar moves. The Leq(m) readings turn orange above the chosen loudness target. The General and Voice estimate bars show percentages.
 
@@ -144,7 +146,7 @@ The Resolve walkthrough uses Studio 21.2 on Apple silicon. Audio editor examples
 
 Edit the five Markdown chapters and their screenshots under `docs/`. Run `npm ci --ignore-scripts`, then `npm run manual` to compile offline articles. Packaging adds these articles and images automatically. To refresh the website checkout, run `npm run manual -- /path/to/dcnServices/svelte_webapp`. This exports only the generated manual data and images. The site supplies navigation, layout and the sitemap. Keep release URLs and package versions in step when cutting a release.
 
-Building the Mac installer requires Swift, AppKit, iconutil, codesign and pkgbuild on macOS. Run `python3 tests/mac_installer.py dist/D-Cine-{0.7.1,0.8.0}-macOS-arm64.zip` with the previous release available for upgrade testing. Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
+Building the Mac installer requires Swift, AppKit, iconutil, codesign and pkgbuild on macOS. Run `python3 tests/mac_installer.py dist/D-Cine-{0.8.0,0.8.1}-macOS-arm64.zip` with the previous release available for upgrade testing. Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
 
 ## Licence and support
 

@@ -2,13 +2,13 @@
 
 Start with a two-channel advert and create a six-channel mix whose voice-over stays near the screen centre. The effect estimates what the two channels have in common. A mono guitar can move with the voice, and an off-centre voice can stay in the fronts. If separate dialogue, music and effects stems exist, mix from those for direct control.
 
-On Mac and Windows, click **Help** at the top right for a guide to the controls. **Close** returns to the meters. **D-CINE.NET** opens the [Cine Post Prod Tools introduction](intro.md) in your browser.
+On Mac and Windows the header shows the loaded version beside **D-CINE.NET**. Look for **v0.8.1** in this release. Click **Help** at the top right for a guide to the controls. The version stays visible. **Close** returns to the meters. **D-CINE.NET** opens the [Cine Post Prod Tools introduction](intro.md) in your browser.
 
 ## 1. Make a six-channel route in Fairlight
 
 **Can I insert it on the imported stereo A1?** A stereo-only mixer strip can restrict the output to two channels. In Resolve give the insert a standard 5.1 track or bus, feed it only left and right, and carry all six channels through the delivery bus. Changing the final bus alone cannot recover channels lost earlier.
 
-![Resolve Edit timeline track header showing the 5.1 format at the right of A1](images/track-format.webp)
+![Resolve Edit track headers. A1 is the muted 2.0 reference and A2 is the 5.1 working track.](images/track-format.webp)
 
 1. Duplicate the timeline. Keep an untouched stereo reference muted and out of the delivery route. Check that the original file really has independent left and right channels.
 2. On Edit or Fairlight, right-click the audio track header. Choose **Change Track Type To → 5.1** if available, or **Add Track → 5.1** and put the working copy there. Use standard 5.1. Avoid **5.1 Film**, which has a different order.

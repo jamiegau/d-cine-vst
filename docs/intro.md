@@ -22,6 +22,10 @@ The audio tools are **VST3** effects in Fairlight. Light Budget is an **OpenFX**
 
 ![The D-Cine group in the Edit page Effects library under Open FX](images/openfx.webp)
 
+## Check the version in Resolve
+
+Open the plugin window on Mac or Windows. In both VST3s, **v0.8.1** appears to the left of **D-CINE.NET**. In the floating scope it sits below **Light Budget**. The number identifies the code running in that window, even if you have since installed an update. If it is missing or different, follow [Verify the installation](download.md).
+
 ## Help inside Resolve
 
 On Mac and Windows open **Help** in the top right of either audio plugin or the Light Budget scope. The guide explains the controls without leaving the plugin. Select **Close** to return. On the adjustment clip you can also open **Inspector → Effects → Open FX → Light Budget Help**.

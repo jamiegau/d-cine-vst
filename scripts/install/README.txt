@@ -38,6 +38,11 @@ Leq(m) defaults to Follow and 10 s Short Term. Reset before each full
 programme pass. Follow accumulates across loops. Choose New pass to
 restart on each loop. See docs/loudness.html for comparison with WLM.
 
+On Mac and Windows, check the loaded version beside D-CINE.NET in each
+VST3 window and below the Light Budget title in the scope. Older builds
+before 0.8.1 have no header version. If the number is missing or wrong,
+quit the host and check for duplicate plugin copies in the scan folders.
+
 Use Help on any native panel. Click D-CINE.NET for the online guide.
 In Light Budget, LINK moves Resolve when you click or drag a graph.
 Turn LINK off for independent review. LIVE follows the playhead.

@@ -94,9 +94,9 @@ Search **Open FX** for **D-Cine Light Budget**. Drag the effect onto the **V2 Ad
 
 Select the adjustment clip. Open **Inspector → Effects → Open FX**. Expand the effect and check the enable switch. Set **Input (full range) → PQ / Rec.2020**. Choose **Barco Lightsteering (estimate)** under Load starting values. For an on-picture check select **Budget panel**. The screenshot shows **Pass through** for the clean floating-scope workflow.
 
-![Open FX Inspector with Open Light Budget Scope, input, display and six editable values](images/inspector.webp)
+![Resolve Open FX Inspector showing Open Light Budget Scope, Light Budget Help and the six editable values](images/inspector.webp)
 
-**Light Budget Help** in the Inspector opens the quick guide directly. It preserves your selected Display mode. If your Inspector differs from the earlier Resolve capture above, look just below **Open Light Budget Scope**.
+**Light Budget Help** in the Inspector opens the quick guide directly. It preserves your selected Display mode. Look just below **Open Light Budget Scope**.
 
 ## 6. Measure before correcting
 
@@ -124,7 +124,7 @@ The 4,096-entry 1D LUT decodes each PQ RGB component to linear light, multiplies
 
 On Mac and Windows click **Open Light Budget Scope** in the Inspector. The window opens separately and changes Display to **Pass through**. Move it to another display or resize it. Keep it open while Resolve renders. Linux uses the panel and overlays instead.
 
-![Earlier Resolve capture of a complete DCP check. The footer shows 721 frames analysed, zero missing and zero over limit. Version 0.8 adds Help and D-CINE.NET in the header.](images/resolve-721.webp)
+![Detail from an earlier Resolve DCP check. The footer shows 721 frames analysed, zero missing and zero over limit.](images/resolve-721.webp)
 
 ### Follow the timeline
 
@@ -137,6 +137,8 @@ Leave **Live** highlighted. Time runs from left to right. Forward playback moves
 - Turn **Link** off for independent **Review**. Moving the graph cursor then leaves Resolve parked. **Live** resumes following the timeline. Switching **Link** back on takes effect on the next graph selection.
 
 ### Open the quick guide
+
+The version appears below the **Light Budget** title at the top left of the floating window on Mac and Windows. Look for **v0.8.1** in this release. The number remains visible with Help open.
 
 Click **Help** in the top right of the scope, even before the first frame arrives. The dialog covers graph navigation, the three maps, threshold settings and display modes. **Close** or **Esc** returns to the graphs. Measurements continue while you read. The **D-CINE.NET** badge opens the suite’s [introductory page](intro.md) in your browser.
 
