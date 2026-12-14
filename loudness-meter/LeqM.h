@@ -81,11 +81,12 @@ class Weight {
 
 struct Meter {
     Weight filters[8], initial;
-    double rate = 48000, total = 0, second = 0, last = -120, peak = 0;
+    double rate = 48000, total = 0, sliceEnergy = 0, peak = 0, maxMomentary = -120;
+    History::Levels rolling{};
     uint64_t count = 0;
     // Fixed-duration energy slices. Refresh every 50 ms, even after hours of playback.
     History *history = nullptr;
-    std::array<double, History::hz> slices{};
+    std::array<double, History::lengths.back()> slices{};
     int partial = 0, cursor = 0, sliceFrames = 2400;
     explicit Meter(History *h = nullptr) : history(h) {}
     void prepare(double sr) {
@@ -97,13 +98,14 @@ struct Meter {
     void reset() {
         for (auto &f : filters)
             f = initial;
-        total = second = peak = 0;
+        total = sliceEnergy = peak = 0;
         count = 0;
         partial = cursor = 0;
         slices.fill(0);
         if (history)
             history->reset();
-        last = -120;
+        rolling.fill(-120);
+        maxMomentary = -120;
     }
     // An amplitude 0.1 reference sine at 2 kHz in one front channel is 85 dB.
     static double level(double power) { return power > 1e-22 ? 105 + 10 * std::log10(2 * power) : -120; }
@@ -118,19 +120,31 @@ struct Meter {
             energy += y * y * (c == 3 ? lfePower : c >= 4 ? .5011872336272722 : 1.);
         }
         total += energy;
-        second += energy;
+        sliceEnergy += energy;
         count++;
         if (++partial >= sliceFrames) {
-            slices[cursor] = second;
-            cursor = (cursor + 1) % History::hz;
-            // Re-sum the small ring to avoid residual energy after a loud passage.
-            double window = 0;
-            for (double e : slices)
-                window += e;
-            last = level(window / std::min<uint64_t>(count, sliceFrames * History::hz));
+            slices[cursor] = sliceEnergy;
+            // Walk newest to oldest once, reusing the energy at each boundary.
+            // A fixed denominator treats time before reset as silence. Long Term
+            // always divides by the actual measured sample count instead.
+            double sum = 0;
+            int at = cursor, used = 0;
+            for (int w = 0; w < History::windows; ++w) {
+                const int length = History::lengths[w];
+                while (used < length) {
+                    sum += slices[at];
+                    if (--at < 0)
+                        at = int(slices.size()) - 1;
+                    ++used;
+                }
+                rolling[w] = level(sum / (double(length) * sliceFrames));
+            }
+            if (++cursor == int(slices.size()))
+                cursor = 0;
+            maxMomentary = std::max(maxMomentary, rolling[0]);
             if (history)
-                history->append(float(last));
-            second = 0;
+                history->append(rolling);
+            sliceEnergy = 0;
             partial = 0;
         }
     }

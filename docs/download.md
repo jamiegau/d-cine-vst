@@ -1,30 +1,30 @@
 # Download
 
-Version 0.6.1 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, licences and an illustrated offline manual. On Windows choose the standalone MSI. Mac and Linux use ZIPs.
+Version 0.7.0 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, licences and an illustrated offline manual. On Windows choose the standalone MSI. Mac and Linux use ZIPs.
 
 ## Choose your computer
 
 | Release | Architecture | Interface |
 | --- | --- | --- |
-| [Download Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Native editors and scope. Run Resolve natively. |
-| [Windows installer](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Windows-x64.msi) | Windows x64 | Recommended. Double-click the MSI. No PowerShell required. |
-| [Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Windows-x64.zip) | 64-bit x86 PC | Optional copy of the same MSI with CMD launchers, manual and loose plugin files. |
-| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
+| [Download Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/D-Cine-0.7.0-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Native editors and scope. Run Resolve natively. |
+| [Windows installer](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/D-Cine-0.7.0-Windows-x64.msi) | Windows x64 | Recommended. Double-click the MSI. No PowerShell required. |
+| [Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/D-Cine-0.7.0-Windows-x64.zip) | 64-bit x86 PC | Optional copy of the same MSI with CMD launchers, manual and loose plugin files. |
+| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/D-Cine-0.7.0-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
 
-[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.1) · [MIT source](https://github.com/jamiegau/d-cine-vst)
+[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.7.0) · [MIT source](https://github.com/jamiegau/d-cine-vst)
 
 The Mac build uses ad hoc signatures and is unnotarised. Windows packages are unsigned. Windows and Linux were cross-compiled and require native Resolve testing. Linux meter visibility depends on whether the host displays read-only VST3 parameters. Test on a copy before production use.
 
 ## Prepare to install
 
 1. Save your project, exit Resolve and close other audio or video hosts.
-2. Compare the download with the checksums above. In the download directory use `certutil -hashfile D-Cine-0.6.1-Windows-x64.msi SHA256` in Windows Command Prompt, `shasum -a 256 D-Cine-0.6.1-macOS-arm64.zip` on Mac or `sha256sum D-Cine-0.6.1-Linux-x64.zip` on Linux. If the strings differ, stop.
+2. Compare the download with the checksums above. In the download directory use `certutil -hashfile D-Cine-0.7.0-Windows-x64.msi SHA256` in Windows Command Prompt, `shasum -a 256 D-Cine-0.7.0-macOS-arm64.zip` on Mac or `sha256sum D-Cine-0.7.0-Linux-x64.zip` on Linux. If the strings differ, stop.
 3. If using a ZIP, extract the entire folder to a local drive. The standalone MSI needs no extraction.
 4. If an earlier script installed the tools, remove them with that release’s uninstaller first. Back up manually copied bundles and LUTs and move them outside the scanned folders. Keep personal presets.
 
 ## Windows PC
 
-1. Download **D-Cine-0.6.1-Windows-x64.msi** above. Double-click it in File Explorer and approve the Windows Installer prompt. You can also double-click **Install.cmd** in the extracted Windows ZIP. Both use the same MSI.
+1. Locate your **Windows-x64.msi** file. Double-click it in File Explorer and approve the Windows Installer prompt. You can also double-click **Install.cmd** in the extracted Windows ZIP. Both use the same MSI.
 2. Check **Settings → Apps → Installed apps** for **D-Cine Post Production Tools**. The offline guide is in `C:\Program Files\D-Cine\Post Production Tools\docs\intro.html`.
 3. Reopen Resolve, verify the effects and refresh the LUT list as described below.
 

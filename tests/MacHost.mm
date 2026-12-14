@@ -3,6 +3,8 @@
 #include "pluginterfaces/gui/iplugview.h"
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
 #import <Cocoa/Cocoa.h>
 #include <algorithm>
@@ -19,6 +21,88 @@ using namespace Steinberg::Vst;
             std::exit(1);                                                                               \
         }                                                                                               \
     } while (false)
+// Drive the real plug-in using a looping project clock and VST parameter events.
+// IDs 0-4 retain the meaning and normalised values saved by 0.6.1.
+static void testTransport(IComponent *component, IAudioProcessor *processor, IEditController *editor,
+                          ProcessData &d, ParameterChanges &readings) {
+    ProcessContext clock{};
+    clock.sampleRate = 48000;
+    d.processContext = &clock;
+    ParameterChanges changes(3);
+    d.inputParameterChanges = &changes;
+    auto set = [&](ParamID id, double v) {
+        int32 idx = 0;
+        auto q = changes.addParameterData(id, idx);
+        CHECK(q && q->addPoint(0, v, idx) == kResultOk);
+    };
+    auto block = [&](int64 start, int size, bool play, int frames) {
+        clock.projectTimeSamples = start;
+        clock.state = play ? ProcessContext::kPlaying : 0;
+        d.numSamples = size;
+        readings.clearQueue();
+        CHECK(processor->process(d) == kResultOk);
+        changes.clearQueue();
+        for (int i = 0; i < readings.getParameterCount(); ++i) {
+            auto *q = readings.getParameterData(i);
+            if (q->getParameterId() != 102)
+                continue;
+            int32 at;
+            double v;
+            CHECK(q->getPoint(0, at, v) == kResultOk);
+            CHECK(std::abs(editor->normalizedParamToPlain(102, v) * 48000 - frames) < .001);
+            return;
+        }
+        CHECK(false);
+    };
+    set(3, 1); // Reset
+    block(0, 512, true, 512);
+    block(512, 512, true, 1024);
+    block(0, 512, true, 1536); // Follow keeps the loop
+    block(512, 512, false, 1536);
+    CHECK(processor->setProcessing(false) == kResultOk);
+    CHECK(component->setActive(false) == kResultOk);
+    ProcessSetup resumed{kRealtime, kSample32, 1024, 48000.};
+    CHECK(processor->setupProcessing(resumed) == kResultOk);
+    CHECK(component->setActive(true) == kResultOk);
+    CHECK(processor->setProcessing(true) == kResultOk);
+    block(0, 512, true, 2048);
+    set(5, 1); // switch to 2 minutes without clearing Long Term
+    block(512, 128, true, 2176);
+    set(6, 1); // New pass
+    block(640, 256, true, 2432);
+    block(0, 512, true, 512);
+    block(512, 128, false, 512);
+    block(512, 128, true, 128);
+    set(2, 1); // Hold
+    block(640, 512, true, 128);
+    set(2, .5); // Manual counts even when stopped
+    block(1152, 128, false, 256);
+    set(4, 1); // Excluding LFE clears the measurement
+    block(1280, 128, true, 128);
+    set(3, 0);
+    block(1408, 256, true, 256);
+    CHECK(processor->setProcessing(false) == kResultOk);
+    MemoryStream saved;
+    CHECK(component->getState(&saved) == kResultOk);
+    // The old state was version 1 followed by five little-endian doubles.
+    int32 version = 1;
+    double oldValues[] = {0, .75, 0, 0, .5};
+    MemoryStream old;
+    CHECK(old.write(&version, sizeof(version), nullptr) == kResultOk);
+    CHECK(old.write(oldValues, sizeof(oldValues), nullptr) == kResultOk);
+    CHECK(old.seek(0, IBStream::kIBSeekSet, nullptr) == kResultOk);
+    CHECK(component->setState(&old) == kResultOk);
+    for (int i = 0; i < 5; ++i)
+        CHECK(editor->getParamNormalized(i) == oldValues[i]);
+    CHECK(std::abs(editor->getParamNormalized(5) - 4. / 7) < 1e-6 && editor->getParamNormalized(6) == 0);
+    CHECK(saved.seek(0, IBStream::kIBSeekSet, nullptr) == kResultOk);
+    CHECK(component->setState(&saved) == kResultOk);
+    CHECK(editor->getParamNormalized(2) == .5 && editor->getParamNormalized(4) == 1);
+    CHECK(editor->getParamNormalized(5) == 1 && editor->getParamNormalized(6) == 1);
+    d.processContext = nullptr;
+    d.inputParameterChanges = nullptr;
+    std::puts("PASS Follow, New pass, Manual, Hold, Reset, LFE and state migration");
+}
 int main(int argc, char **argv) {
     @autoreleasepool {
         CHECK(argc == 4 || argc == 6 || argc == 7);
@@ -68,7 +152,7 @@ int main(int argc, char **argv) {
         d.numSamples = 512;
         d.inputs = &src;
         d.outputs = &dst;
-        ParameterChanges readings(4);
+        ParameterChanges readings(6);
         d.outputParameterChanges = &readings;
         double energy[6]{}, peaks[6]{};
         const int latency = p->getLatencySamples();
@@ -147,20 +231,23 @@ int main(int argc, char **argv) {
             }
         } else {
             // Read actual VST3 output parameter events, independent of the UI.
-            double results[4]{};
-            CHECK(readings.getParameterCount() == 4);
-            for (int i = 0; i < 4; i++) {
+            double results[6]{};
+            CHECK(readings.getParameterCount() == 6);
+            for (int i = 0; i < readings.getParameterCount(); i++) {
                 auto *q = readings.getParameterData(i);
                 auto id = q->getParameterId();
                 int32 at;
                 double normalized;
-                CHECK(id >= 100 && id <= 103 &&
+                CHECK(id >= 100 && id <= 105 &&
                       q->getPoint(q->getPointCount() - 1, at, normalized) == kResultOk);
                 results[id - 100] = editor->normalizedParamToPlain(id, normalized);
             }
             CHECK(std::abs(results[2] - frames / double(rate)) < 1e-5);
-            if (!fileMode)
+            if (!fileMode) {
                 CHECK(std::abs(results[0] - 85) < .05 && std::abs(results[3] + 20) < .01);
+                CHECK(std::abs(results[1] - results[0] - 10 * std::log10(2. / 10)) < .001);
+                CHECK(std::abs(results[4] - 85) < .05 && results[5] >= results[4]);
+            }
             std::printf("  Leq(m) %.6f dB   sample peak %.2f dBFS   pass-through bit-identical\n",
                         results[0], results[3]);
         }
@@ -279,6 +366,17 @@ int main(int argc, char **argv) {
                 CHECK(editor->getParamNormalized(1) == .75);
                 click(73, 457, 2);
                 CHECK(editor->getParamNormalized(1) == .5);
+                CHECK(std::abs(editor->getParamNormalized(5) - 4. / 7) < 1e-6);
+                for (int i = 0; i < 8; ++i) {
+                    click(282 + 63 * i, 454);
+                    CHECK(std::abs(editor->getParamNormalized(5) - i / 7.) < 1e-6);
+                }
+                click(402, 412);
+                CHECK(editor->getParamNormalized(6) == 1 && editor->getParamNormalized(2) == 0);
+                click(300, 412);
+                CHECK(editor->getParamNormalized(6) == 0 && editor->getParamNormalized(2) == 0);
+                click(495, 412);
+                CHECK(editor->getParamNormalized(2) == .5);
                 click(580, 423);
                 CHECK(editor->getParamNormalized(2) == 1);
                 click(695, 423);
@@ -289,7 +387,10 @@ int main(int argc, char **argv) {
         v->removed();
         v->release();
         [parent release];
-        p->setProcessing(0);
+        if (!mix && !fileMode)
+            testTransport(c, p, editor, d, readings);
+        else
+            p->setProcessing(0);
         c->setActive(0);
         p->release();
         editor->release();

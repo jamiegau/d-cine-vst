@@ -16,8 +16,9 @@ class Plugin final : public SingleComponentEffect {
     Upmix dsp;
 #else
     Meter dsp{&display.history};
+    int measuredChannels = 0;
     bool wasPlaying = false;
-    int64 expected = 0;
+    int64 previousPosition = 0;
     bool clearRequested = false;
 #endif
     void range(ParamID id, const TChar *name, const TChar *unit, double lo, double hi, double initial,
@@ -26,10 +27,13 @@ class Plugin final : public SingleComponentEffect {
         param->setPrecision(1);
         parameters.addParameter(param);
     }
-    void list(ParamID id, const TChar *name, std::initializer_list<const TChar *> labels) {
+    void list(ParamID id, const TChar *name, std::initializer_list<const TChar *> labels,
+              double initial = 0) {
         auto *p = new StringListParameter(name, id);
         for (auto *label : labels)
             p->appendString(label);
+        p->getInfo().defaultNormalizedValue = initial;
+        p->setNormalized(initial);
         parameters.addParameter(p);
     }
     void update(ParamID id, double v) {
@@ -66,15 +70,25 @@ class Plugin final : public SingleComponentEffect {
         addAudioOutput(STR16("Output"), SpeakerArr::kStereo);
         processContextRequirements.needTransportState();
         range(Target, STR16("Target"), STR16("dB"), 70, 94, 82);
-        list(Mode, STR16("Measure"), {STR16("Transport"), STR16("Manual run"), STR16("Hold")});
+        list(Mode, STR16("Measure"), {STR16("Follow transport"), STR16("Manual run"), STR16("Hold")});
         range(Clear, STR16("Reset on toggle"), nullptr, 0, 1, 0, 1);
         list(LFE, STR16("LFE calibration"), {STR16("+10 dB"), STR16("Unity"), STR16("Exclude")});
-        range(Integrated, STR16("Leq(m) integrated"), STR16("dB"), 0, 130, 0, 0,
+        list(ShortTime, STR16("Short Time"),
+             {STR16("400 ms"), STR16("1 s"), STR16("2 s"), STR16("3 s"), STR16("10 s"), STR16("30 s"),
+              STR16("1 min"), STR16("2 min")},
+             defaults[ShortTime]);
+        list(NewPass, STR16("On transport restart"), {STR16("Accumulate"), STR16("New pass")});
+        range(Integrated, STR16("Long Term Leq(m)"), STR16("dB"), 0, 130, 0, 0,
               ParameterInfo::kIsReadOnly);
-        range(Recent, STR16("Last second"), STR16("dB"), 0, 130, 0, 0, ParameterInfo::kIsReadOnly);
+        range(Recent, STR16("Short Term Leq(m)"), STR16("dB"), 0, 130, 0, 0, ParameterInfo::kIsReadOnly);
         range(Duration, STR16("Duration"), STR16("s"), 0, 86400, 0, 0, ParameterInfo::kIsReadOnly);
         range(Peak, STR16("Sample peak"), STR16("dBFS"), -120, 12, -120, 0, ParameterInfo::kIsReadOnly);
-        display.meters[0] = display.meters[1] = display.meters[3] = -120;
+        range(Momentary, STR16("Momentary Leq(m)"), STR16("dB"), 0, 130, 0, 0,
+              ParameterInfo::kIsReadOnly);
+        range(MomentaryMax, STR16("Max momentary Leq(m)"), STR16("dB"), 0, 130, 0, 0,
+              ParameterInfo::kIsReadOnly);
+        for (int id = Integrated; id <= MomentaryMax; ++id)
+            display.meters[id - Integrated] = id == Duration ? 0 : -120;
 #endif
         dsp.prepare(48000);
         return kResultOk;
@@ -95,6 +109,12 @@ class Plugin final : public SingleComponentEffect {
     }
     tresult PLUGIN_API setupProcessing(ProcessSetup &setup) override {
         auto result = SingleComponentEffect::setupProcessing(setup);
+#ifndef DCineUpmix
+        // A host can renegotiate its buffer size on resume. Preserve the pass
+        // when the sample clock is unchanged. initialize() prepared 48 kHz.
+        if (dsp.rate == setup.sampleRate)
+            return result;
+#endif
         if (result == kResultOk)
             dsp.prepare(setup.sampleRate);
         return result;
@@ -122,11 +142,16 @@ class Plugin final : public SingleComponentEffect {
         return name && std::strcmp(name, ViewType::kEditor) == 0 ? makeEditor(this, display) : nullptr;
     }
 #endif
+#ifdef DCineUpmix
+    static constexpr int stateVersion = 1;
+#else
+    static constexpr int stateVersion = 2;
+#endif
     tresult PLUGIN_API getState(IBStream *state) override {
         if (!state)
             return kInvalidArgument;
         IBStreamer stream(state, kLittleEndian);
-        if (!stream.writeInt32(1))
+        if (!stream.writeInt32(stateVersion))
             return kResultFalse;
         for (double v : values)
             if (!stream.writeDouble(v))
@@ -139,10 +164,16 @@ class Plugin final : public SingleComponentEffect {
         IBStreamer stream(state, kLittleEndian);
         int32 version;
         auto next = defaults;
-        if (!stream.readInt32(version) || version != 1)
+        if (!stream.readInt32(version) || version < 1 || version > stateVersion)
             return kResultFalse;
-        for (auto &v : next)
-            if (!stream.readDouble(v) || !std::isfinite(v))
+        int stored = Count;
+#ifndef DCineUpmix
+        // Version 1 ended at LFE. Retain its settings and default the new controls.
+        if (version == 1)
+            stored = ShortTime;
+#endif
+        for (int i = 0; i < stored; ++i)
+            if (!stream.readDouble(next[i]) || !std::isfinite(next[i]))
                 return kResultFalse;
         for (int i = 0; i < Count; i++) {
             update(i, next[i]);
@@ -206,15 +237,18 @@ class Plugin final : public SingleComponentEffect {
         bool play = !d.processContext || (d.processContext->state & ProcessContext::kPlaying) ||
                     d.processMode == kOffline;
         bool run = values[Bypass] < .5 && (mode == 1 || (mode == 0 && play));
-        bool seek = d.processContext && d.processContext->projectTimeSamples < expected &&
-                    d.processContext->projectTimeSamples != expected - d.numSamples;
-        if (clearRequested || (mode == 0 && run && (!wasPlaying || seek)))
+        // Compare block starts. Variable block sizes and a stationary clock must
+        // not look like a loop. Follow keeps both histories through stops and loops.
+        bool backwards = d.processContext && d.processContext->projectTimeSamples < previousPosition;
+        if (clearRequested || nc != measuredChannels ||
+            (mode == 0 && run && values[NewPass] >= .5 && (!wasPlaying || backwards)))
             dsp.reset();
+        measuredChannels = nc;
         clearRequested = false;
-        wasPlaying = run;
+        wasPlaying = mode == 0 && run;
         display.running = run;
         if (d.processContext)
-            expected = d.processContext->projectTimeSamples + d.numSamples;
+            previousPosition = d.processContext->projectTimeSamples;
         double lfe = values[LFE] < .25 ? 10 : values[LFE] < .75 ? 1 : 0;
         for (int i = 0; i < d.numSamples; i++) {
             float samples[8];
@@ -232,7 +266,9 @@ class Plugin final : public SingleComponentEffect {
             }
         };
         publish(Integrated, dsp.integrated(), 0, 130);
-        publish(Recent, dsp.last, 0, 130);
+        publish(Recent, dsp.rolling[History::window(values[ShortTime])], 0, 130);
+        publish(Momentary, dsp.rolling[0], 0, 130);
+        publish(MomentaryMax, dsp.maxMomentary, 0, 130);
         publish(Duration, dsp.seconds(), 0, 86400);
         publish(Peak, 20 * std::log10(std::max(1e-6, dsp.peak)), -120, 12);
 #endif
@@ -246,8 +282,8 @@ using namespace Steinberg::Vst;
 BEGIN_FACTORY_DEF("D-Cine", "https://github.com/jamiegau/d-cine-vst", "")
 #ifdef DCineUpmix
 DEF_CLASS2(INLINE_UID(0x942CB4DF, 0xFC174F7A, 0x99DA5A9A, 0x8C344992), PClassInfo::kManyInstances,
-           kVstAudioEffectClass, "D-Cine Stereo Upmix", 0, "Fx|Spatial", DCINE_VERSION, kVstVersionString,
-           dcine::Plugin::create)
+           kVstAudioEffectClass, "D-Cine Stereo Upmix", 0, "Fx|Spatial", DCINE_VERSION,
+           kVstVersionString, dcine::Plugin::create)
 #else
 DEF_CLASS2(INLINE_UID(0xABF61C9B, 0x655242D1, 0xA18C90DD, 0x302B4F99), PClassInfo::kManyInstances,
            kVstAudioEffectClass, "D-Cine Leq(m)", 0, "Fx|Analyzer", DCINE_VERSION, kVstVersionString,

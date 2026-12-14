@@ -31,7 +31,7 @@ void meter() {
                 float v = float(.1 * std::sin(2 * pi * point[0] * i / rate));
                 m.push(&v, 1);
             }
-            double error = std::abs(m.last - 85 - point[1]);
+            double error = std::abs(m.rolling[dcine::History::oneSecond] - 85 - point[1]);
             maximum = std::max(maximum, error);
             CHECK(error < (point[0] == 6300 ? .0001 : .2));
         }

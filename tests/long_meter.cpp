@@ -10,7 +10,55 @@
         }                                                                                               \
     } while (false)
 
+// Check every window against an independent sum of non-overlapping reference
+// energies. Cross the two-minute ring boundary and then roll into silence.
+static void windows() {
+    using dcine::History;
+    History graph;
+    dcine::Meter meter(&graph);
+    dcine::Weight reference;
+    constexpr int rate = 44100, frames = rate / 20, ticks = 125 * 20;
+    constexpr int lengths[] = {8, 20, 40, 60, 200, 600, 1200, 2400};
+    std::array<double, ticks + 1> energy{};
+    std::array<float, History::capacity> view{};
+    meter.prepare(rate);
+    reference.prepare(rate);
+    double maxMomentary = -120;
+    for (int t = 0; t < ticks; ++t) {
+        double slice = 0;
+        for (int i = 0; i < frames; ++i) {
+            float x =
+                t < 2402 ? float(.005 * (1 + t % 17) * std::sin(2 * 3.141592653589793 * 2000 * i / rate))
+                         : 0;
+            double y = reference.push(x);
+            slice += y * y;
+            meter.push(&x, 1);
+        }
+        energy[t + 1] = energy[t] + slice;
+        for (int w = 0; w < 8; ++w) {
+            const int length = lengths[w];
+            double sum = energy[t + 1] - energy[std::max(0, t + 1 - length)];
+            auto expected = dcine::Meter::level(sum / (length * frames));
+            CHECK(std::abs(meter.rolling[w] - expected) < 1e-5);
+            if (!w)
+                maxMomentary = std::max(maxMomentary, expected);
+            if (t % 61 == 0 || t == ticks - 1) {
+                int n = graph.read(view, w);
+                CHECK(n == std::min(t + 1, History::capacity));
+                CHECK(std::abs(view[n - 1] - expected) < 1e-4);
+            }
+        }
+        CHECK(std::abs(meter.maxMomentary - maxMomentary) < 1e-5);
+        CHECK(std::abs(meter.integrated() - dcine::Meter::level(energy[t + 1] / ((t + 1) * frames))) <
+              1e-6);
+    }
+    meter.reset();
+    CHECK(meter.maxMomentary == -120);
+    for (int w = 0; w < 8; ++w)
+        CHECK(meter.rolling[w] == -120 && graph.read(view, w) == 0);
+}
 int main() {
+    windows();
     dcine::History graph;
     dcine::Meter meter(&graph);
     constexpr int rate = 48000, frames = rate / dcine::History::hz;
@@ -36,7 +84,7 @@ int main() {
     int duration = std::getenv("DCINE_LONG_TEST") ? 3600 : 65;
     int ticks = duration * dcine::History::hz;
     for (int tick = 0; tick < ticks; ++tick) {
-        auto before = meter.last;
+        auto before = meter.rolling[dcine::History::oneSecond];
         bool low = (tick / 20) % 2;
         for (int i = 0; i < frames; ++i) {
             float sample = wave[i % 24] * (low ? .1f : 1.f);
@@ -44,13 +92,14 @@ int main() {
         }
         CHECK(graph.published.load() == uint64_t(tick + 1));
         if (tick >= 20)
-            CHECK(low ? meter.last < before : meter.last > before);
+            CHECK(low ? meter.rolling[dcine::History::oneSecond] < before
+                      : meter.rolling[dcine::History::oneSecond] > before);
         if ((tick + 1) % 20 == 0)
-            CHECK(std::abs(meter.last - expected[low]) < .001);
+            CHECK(std::abs(meter.rolling[dcine::History::oneSecond] - expected[low]) < .001);
         if (tick % 37 == 0 || tick == ticks - 1) {
-            int n = graph.read(view);
+            int n = graph.read(view, dcine::History::oneSecond);
             CHECK(n == std::min(tick + 1, 600));
-            CHECK(std::abs(view[n - 1] - meter.last) < .0001);
+            CHECK(std::abs(view[n - 1] - meter.rolling[dcine::History::oneSecond]) < .0001);
             if (n == 600 && (tick + 1) % 20 == 0) {
                 for (int i = 19; i < n; i += 20)
                     CHECK(std::abs(view[i] - expected[((tick - 599 + i) / 20) % 2]) < .001);
@@ -59,8 +108,9 @@ int main() {
     }
     std::printf("%d seconds, %d consecutive updates, 600 history points, integrated %.4f dB, final "
                 "second %.4f dB\n",
-                duration, ticks, meter.integrated(), meter.last);
+                duration, ticks, meter.integrated(), meter.rolling[dcine::History::oneSecond]);
     CHECK(meter.seconds() == duration && std::abs(meter.integrated() - 82.05) < .1);
     meter.reset();
-    CHECK(graph.read(view) == 0 && meter.last == -120 && meter.count == 0);
+    CHECK(graph.read(view, dcine::History::oneSecond) == 0 &&
+          meter.rolling[dcine::History::oneSecond] == -120 && meter.count == 0);
 }

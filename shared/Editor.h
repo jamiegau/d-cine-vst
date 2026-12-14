@@ -31,8 +31,11 @@ class Editor : public EditorView {
         g.label(x + width / 2, y + 9, 13, fg, label, true);
     }
     void tabs(Canvas &g, int id, int x, int y, int width, std::initializer_list<const char *> labels) {
+        drawTabs(g, int(std::round(value(id) * (labels.size() - 1))), x, y, width, labels);
+    }
+    void drawTabs(Canvas &g, int selected, int x, int y, int width,
+                  std::initializer_list<const char *> labels) {
         int i = 0, n = int(labels.size());
-        int selected = int(std::round(value(id) * (n - 1)));
         g.roundBox(x, y + 2, width, 30, 7, edge);
         g.roundBox(x + 1, y + 3, width - 2, 28, 6, rail);
         for (auto label : labels) {
@@ -121,26 +124,26 @@ class Editor : public EditorView {
         row("Full mix / Solo", "Listen to all channels, C, front L/R or surrounds only.",
             "Switch back to Full mix before rendering.");
         row("Enable switch", "Toggles processing. Bypass preserves the audio delay.");
-#else
-        row("Integrated", "Leq(m) across the whole measurement, including silence.",
-            "Use this value to check the finished spot against target.");
-        row("Last second", "Rolling one-second Leq(m), refreshed every 50 ms.",
-            "The graph shows the last 30 measured seconds.");
-        row("Sample peak", "Highest sample since reset, in dBFS. Check for clipping.");
-        row("Target", "Drag to set the reference level and orange graph line.",
-            "The difference is integrated loudness minus the target.");
-        row("Transport", "Starts a new measurement on play or a backward seek.",
-            "Without host transport data, all supplied audio counts.");
-        row("Manual run", "Accumulates all incoming audio until Hold or Reset.");
-        row("Hold", "Freezes the reading and graph. Manual run resumes.");
-        row("Reset", "Clears all readings and history on the next audio block.");
-        row("LFE +10 dB", "Cinema calibration. Surrounds always count at -3 dB.");
-        row("Unity / Exclude", "Count LFE at unity or leave it out of the measurement.",
-            "Changing calibration clears the current measurement.");
-        row("Enable switch", "Bypass pauses measurement. Audio always passes through.");
-#endif
         row("Dial controls",
             "Drag up or right to increase. Hold Shift for fine control. Double-click to reset.");
+#else
+        row("Short Term", "Blue trace. Rolling Leq(m) for the selected Short Time.",
+            "Until the window fills, earlier time counts as silence.");
+        row("Long Term", "All measured audio since Reset, including pauses in the mix.",
+            "Use one complete pass to check the advert against target.");
+        row("Momentary / Max", "Teal trace. Latest 400 ms and highest value since Reset.");
+        row("History", "Last 30 measured seconds. Changing Short Time keeps the data.");
+        row("Follow", "Counts playback across starts, stops, seeks and loops.",
+            "Press Reset before each comparison. Stopped time is skipped.");
+        row("New pass", "Starts over on each play or backward jump, including loops.");
+        row("Manual / Hold", "Manual counts all buffers. Hold pauses both meters.",
+            "Without transport data, Follow also counts all buffers.");
+        row("Reset / Bypass", "Reset clears readings on the next block. Bypass pauses metering.");
+        row("Target", "Drag to set the reference. Shift adjusts finely. Double-click for 82 dB.");
+        row("LFE", "Use +10 dB, unity or exclude. Changing this resets all readings.",
+            "Surrounds count at -3 dB. Output audio is unchanged.");
+        row("Sample peak", "Highest digital sample in dBFS. Intersample peaks can be higher.");
+#endif
         row("Peak colour", "Green below -18 dBFS, yellow from -18, red from -6. A border marks 0 dBFS.");
     }
 #ifdef DCineUpmix
@@ -204,19 +207,34 @@ class Editor : public EditorView {
         tabs(g, Monitor, 120, 471, 416, {"Full mix", "Solo centre", "Solo front L/R", "Solo surrounds"});
     }
 #else
-    void graph(Canvas &g, double target) {
+    static constexpr const char *timeLabels[] = {"400 ms", "1 s",  "2 s",   "3 s",
+                                                 "10 s",   "30 s", "1 min", "2 min"};
+    void graph(Canvas &g, double target, int window,
+               const std::array<float, History::capacity> &readings, int n) {
         g.roundBox(18, 186, 744, 188, 4, edge);
         g.roundBox(19, 187, 742, 186, 3, header);
         g.text(33, 196, 12, ink, "Leq(m) history", true);
-        g.text(136, 196, 12, dim, "1 s rolling");
         char buf[56];
+        g.box(153, 203, 16, 2, blue);
+        std::snprintf(buf, sizeof(buf), "Short %s", timeLabels[window]);
+        g.text(176, 196, 12, blue, buf, true);
+        g.box(290, 203, 16, 2, teal);
+        auto indicator = [&](int id, int x, const char *label) {
+            float db = data.meters[id - Integrated];
+            if (db <= -119)
+                std::snprintf(buf, sizeof(buf), "%s  --.-", label);
+            else
+                std::snprintf(buf, sizeof(buf), "%s  %.1f", label, db);
+            g.text(x, 196, 12, teal, buf, true);
+        };
+        indicator(Momentary, 313, "Momentary");
+        indicator(MomentaryMax, 467, "Max");
+
         std::snprintf(buf, sizeof(buf), "Target  %.1f dB", target);
         g.box(614, 203, 19, 2, orange);
         g.text(643, 196, 12, orange, buf, true);
         constexpr int left = 67, width = 668, bottom = 344;
         auto height = [](double db) { return 344 - std::clamp((db - 40) * 2, 0., 120.); };
-        std::array<float, History::capacity> readings;
-        int n = data.history.read(readings);
         std::array<Point, History::capacity + 2> pts;
         for (int i = 0; i < n; ++i)
             pts[i] = {left + width - width * double(n - 1 - i) / (History::capacity - 1),
@@ -240,6 +258,16 @@ class Editor : public EditorView {
         }
         for (int x = left; x < left + width; x += 10)
             g.box(x, int(height(target)), 6, 1, orange);
+        if (window != 0) {
+            std::array<float, History::capacity> fast;
+            int count = data.history.read(fast, 0);
+            std::array<Point, History::capacity> trace;
+            for (int i = 0; i < count; ++i)
+                trace[i] = {left + width - width * double(count - 1 - i) / (History::capacity - 1),
+                            height(fast[i])};
+            if (count > 1)
+                g.path(trace.data(), count, 0x4e999a, 1);
+        }
         if (n > 1)
             g.path(pts.data(), n, blue, 2);
         if (n)
@@ -247,25 +275,33 @@ class Editor : public EditorView {
     }
     void loudness(Canvas &g) {
         double target = value(Target) * 24 + 70;
-        float level = data.meters[0], last = data.meters[1], seconds = data.meters[2],
+        int window = History::window(value(ShortTime));
+        std::array<float, History::capacity> readings;
+        int n = data.history.read(readings, window);
+        float level = data.meters[0], recent = n ? readings[n - 1] : -120, seconds = data.meters[2],
               peak = data.meters[3];
         char buf[72];
         g.box(18, 61, 744, 114, edge);
         for (int i = 0; i < 2; ++i) {
             int x = 19 + 245 * i;
-            float db = i ? last : level;
+            float db = i ? level : recent;
             g.box(x, 62, 244, 112, card);
-            g.text(x + 15, 72, 13, dim, i ? "Last second" : "Integrated", true);
-            std::snprintf(buf, sizeof(buf), "%.2f", db);
-            g.text(x + 12, 88, 42, db > target ? orange : ink, db <= -119 ? "--.--" : buf, true);
+            g.text(x + 15, 72, 13, dim, i ? "Long Term" : "Short Term", true);
+            if (!i)
+                g.label(x + 192, 72, 13, blue, timeLabels[window], true);
+            std::snprintf(buf, sizeof(buf), "%.1f", db);
+            g.text(x + 12, 88, 42, db > target ? orange : ink, db <= -119 ? "--.-" : buf, true);
             g.text(x + 171, 113, 14, dim, "dB");
-            if (i) {
+            if (!i) {
                 g.roundBox(x + 16, 150, 212, 8, 2, field);
                 g.box(x + 17, 151, int(210 * std::clamp((db - 40) / 60, 0.f, 1.f)), 6,
                       db > target ? orange : blue);
                 g.box(x + 17 + int(210 * (target - 40) / 60), 146, 2, 16, ink);
             } else {
-                std::snprintf(buf, sizeof(buf), "%+.2f dB from target", db - target);
+                if (std::abs(db - target) < .05)
+                    std::snprintf(buf, sizeof(buf), "0.0 dB from target");
+                else
+                    std::snprintf(buf, sizeof(buf), "%+.1f dB from target", db - target);
                 g.text(x + 16, 145, 13, db > target ? orange : dim,
                        db <= -119 ? "Waiting for signal" : buf);
             }
@@ -284,18 +320,26 @@ class Editor : public EditorView {
         g.text(525, 144, 12, dim, buf);
         g.circle(662, 152, 4, data.running ? teal : muted);
         g.text(674, 144, 12, ink, data.running ? "Running" : "Held", true);
-        graph(g, target);
+        graph(g, target, window, readings, n);
         g.box(0, 386, W, 1, edge);
         g.box(0, 387, W, 139, card);
         g.box(147, 387, 1, 139, edge);
         dial(g, Target, 73, 457, "Target", 24, 70, "dB", blue, 28);
-        g.text(168, 417, 13, dim, "Measure", true);
-        g.text(168, 470, 13, dim, "LFE", true);
-        tabs(g, Mode, 258, 408, 386, {"Transport", "Manual run", "Hold"});
-        button(g, 654, 408, 106, "Reset", ink, rail);
-        tabs(g, LFE, 258, 461, 386, {"LFE +10 dB", "LFE unity", "Exclude LFE"});
-        g.label(707, 463, 11, dim, "Surrounds");
-        g.label(707, 478, 12, ink, "-3 dB", true);
+        g.text(163, 405, 13, dim, "Measure", true);
+        g.text(163, 448, 13, dim, "Short Time", true);
+        g.text(163, 491, 13, dim, "LFE", true);
+        // Keep the original Measure parameter and its automation positions.
+        // Follow and New pass differ only in the separate restart policy.
+        int mode = int(std::round(value(Mode) * 2));
+        int selected = mode ? mode + 1 : int(value(NewPass) >= .5);
+        drawTabs(g, selected, 252, 396, 392, {"Follow", "New pass", "Manual", "Hold"});
+        button(g, 654, 396, 106, "Reset", ink, rail);
+        tabs(g, ShortTime, 252, 439, 508,
+             {timeLabels[0], timeLabels[1], timeLabels[2], timeLabels[3], timeLabels[4], timeLabels[5],
+              timeLabels[6], timeLabels[7]});
+        tabs(g, LFE, 252, 482, 392, {"LFE +10 dB", "LFE unity", "Exclude LFE"});
+        g.label(707, 484, 11, dim, "Surrounds");
+        g.label(707, 499, 12, ink, "-3 dB", true);
     }
 #endif
   public:
@@ -348,9 +392,19 @@ class Editor : public EditorView {
         if (x >= 104 && x < 552 && y >= 200 && y <= 308)
             id = Focus + (x - 104) / 112;
 #else
-        if (tabHit(x, y, Mode, 258, 408, 386, 3) || tabHit(x, y, LFE, 258, 461, 386, 3))
+        if (x >= 252 && x < 644 && y >= 396 && y < 430) {
+            int tab = (x - 252) / 98;
+            if (tab < 2 && value(NewPass) != tab)
+                click(NewPass, tab);
+            double mode = tab < 2 ? 0 : (tab - 1) * .5;
+            if (value(Mode) != mode)
+                click(Mode, mode);
             return;
-        if (x >= 654 && x < 760 && y >= 408 && y < 442) {
+        }
+        if (tabHit(x, y, ShortTime, 252, 439, 508, History::windows) ||
+            tabHit(x, y, LFE, 252, 482, 392, 3))
+            return;
+        if (x >= 654 && x < 760 && y >= 396 && y < 430) {
             click(Clear, value(Clear) < .5);
             return;
         }

@@ -4,7 +4,7 @@ Online manual: https://tools.d-cine.net/s1/cine-post-prod-tools/intro/
 Offline manual: open docs/intro.html in a browser. Markdown is also included.
 
 Close Resolve and audio hosts. Extract the complete ZIP first. Verify its
-SHA-256 against the GitHub release. Keep this folder for removal.
+SHA-256 against the matching SHA256SUMS. Keep this folder for removal.
 These builds are unsigned on Windows and ad hoc signed on Apple silicon.
 Only run files from a trusted release and follow your organisation's policy.
 
@@ -28,6 +28,10 @@ Open FX. Open Project Settings > Color Management > Lookup Tables and
 refresh the LUT list. See docs/hdr-light-budget.md BEFORE using the LUT.
 It is for verified 100-nit SDR white already encoded in PQ. Do not apply
 it to an absolute HDR master. Keep the OFX display on Pass through at export.
+
+Leq(m) defaults to Follow and 10 s Short Term. Reset before each full
+programme pass. Follow accumulates across loops. Choose New pass to
+restart on each loop. See docs/loudness.html for comparison with WLM.
 
 Light Budget on Mac and Windows: leave LIVE enabled to follow the playhead.
 TC uses the host timeline clock. Render follows host requests if the clock

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DCine VERSION 0.6.1 LANGUAGES CXX)
+project(DCine VERSION 0.7.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
@@ -123,7 +123,8 @@ if(BUILD_TESTING)
   add_test(NAME wa-meter-scale COMMAND scale_test)
 endif()
 if(APPLE AND BUILD_TESTING)
-  add_executable(hostprobe tests/MacHost.mm "${SRC}/vst/hosting/parameterchanges.cpp" "${SDK}/pluginterfaces/base/funknown.cpp"
+  add_executable(hostprobe tests/MacHost.mm "${SRC}/common/memorystream.cpp"
+      "${SRC}/vst/hosting/parameterchanges.cpp" "${SDK}/pluginterfaces/base/funknown.cpp"
       "${SDK}/pluginterfaces/base/coreiids.cpp" "${SRC}/vst/vstinitiids.cpp")
   target_include_directories(hostprobe PRIVATE "${SDK}")
   target_compile_definitions(hostprobe PRIVATE RELEASE=1)

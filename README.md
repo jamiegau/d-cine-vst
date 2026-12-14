@@ -1,6 +1,6 @@
 # D-Cine · Cine Post Prod Tools
 
-[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.6.1](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.6.1) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.7.0](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.7.0) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
 
 Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
 
@@ -16,7 +16,7 @@ Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci
 
 ## Install
 
-Close Resolve and other plugin hosts. On Windows x64, [download the standalone MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.6.1/D-Cine-0.6.1-Windows-x64.msi), double-click it and approve the Windows Installer prompt. Remove **D-Cine Post Production Tools** in Installed Apps. No PowerShell scripts or policy changes are needed. The package is unsigned, so your PC may still require administrator approval.
+Close Resolve and other plugin hosts. On Windows x64, [download the standalone MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/D-Cine-0.7.0-Windows-x64.msi), double-click it and approve the Windows Installer prompt. Remove **D-Cine Post Production Tools** in Installed Apps. No PowerShell scripts or policy changes are needed. The package is unsigned, so your PC may still require administrator approval.
 
 On Apple silicon or Linux, extract the entire [release ZIP](https://github.com/jamiegau/d-cine-vst/releases/latest) and run `bash Install.command` or `bash Install.sh` respectively. Keep the matching Uninstall script. Every ZIP includes an offline manual at `docs/intro.html`. The optional Windows ZIP also includes the MSI, CMD launchers and the raw bundles. For manual copies, platform limitations and troubleshooting see [Download](docs/download.md).
 
@@ -54,12 +54,12 @@ The processor analyses overlapping, sine-windowed Fourier transforms. It estimat
 
 ## Leq(m)
 
-**Integrated** is the full-programme value. It naturally settles as more audio accumulates. **Last second** uses a rolling one-second window, updated every 50 ms of measured audio. During the first second it uses the audio available so far. The graph shows the latest 30 measured seconds, with the newest reading on the right and target in orange. The graph is limited to 40–100 dB. The numeric readings retain their full range. Hold freezes the trace. Reset clears it along with the integrated level, elapsed time and sample peak.
+**Long Term** measures the entire programme since reset. **Short Term** defaults to 10 seconds with eight windows from 400 ms to 2 minutes. Missing time at startup counts as silence in the rolling windows. Switching windows preserves the measurement. The 30-second graph shows Short Term and 400 ms Momentary, refreshed every 50 ms. Max holds the highest Momentary reading. Values are displayed to one decimal place. The [meter guide](docs/loudness.md) includes a reference test and WLM comparison.
 
 Insert after all gain and processing. Choose mono, stereo, 5.1 or 7.1 with side and rear surrounds. Route only the programme. Exclude accessibility and sync tracks before the meter. Eight inputs are treated as 7.1.
 
-- **Transport** starts a fresh reading when playback starts or loops back. Play the entire spot once, including silence. Verify the duration. If the host omits transport state, all processed blocks count.
-- **Manual run** accumulates until **Hold** or **Reset**. Changing LFE calibration clears the reading. Reset takes effect on the next audio block.
+- **Follow** pauses when stopped and accumulates across playback starts, seeks and loops. **New pass** resets on playback start or a backward jump. For delivery, turn off looping and reset before playback. Play the entire spot once, including silence. Verify the duration. If the host omits transport state, all processed blocks count.
+- **Manual** accumulates until **Hold** or **Reset**. Changing LFE calibration clears the reading. Reset takes effect on the next audio block.
 - The target defaults to 82 dB and is editable. Set the value required by your distributor. The difference is integrated Leq(m) minus the target. Sample peak is measured across inputs and does not estimate intersample peaks.
 
 Each channel is M-weighted separately. Ungated energy is summed with front 85 dB, surround 82 dB and LFE 95 dB reference calibration. A −20 dBFS peak sine at 2 kHz on one front channel reads about 85 dB. Use LFE unity or exclusion only if your workflow requires it. The detector follows the [SMPTE RP 2054 frequency table](https://pub.smpte.org/pub/rp2054/rp2054-2010.pdf) and uses the [BS.468 transfer polynomial](https://en.wikipedia.org/wiki/ITU-R_468_noise_weighting) with 6.6 dB at 6.3 kHz. This is an electrical production check. Formal trailer certification requires an appropriate measurement facility.

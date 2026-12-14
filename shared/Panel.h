@@ -23,8 +23,23 @@ struct Display {
 enum { Bypass, Program, Focus, Room, Bass, Trim, Monitor, Count };
 constexpr std::array<double, Count> defaults = {0, 0, 2. / 3, 2. / 3, 0, .75, 0};
 #else
-enum { Bypass, Target, Mode, Clear, LFE, Count, Integrated = 100, Recent, Duration, Peak };
-constexpr std::array<double, Count> defaults = {0, .5, 0, 0, 0};
+enum {
+    Bypass,
+    Target,
+    Mode,
+    Clear,
+    LFE,
+    ShortTime,
+    NewPass,
+    Count,
+    Integrated = 100,
+    Recent,
+    Duration,
+    Peak,
+    Momentary,
+    MomentaryMax
+};
+constexpr std::array<double, Count> defaults = {0, .5, 0, 0, 0, History::defaultTime, 0};
 #endif
 IPlugView *makeEditor(EditController *, Display &);
 } // namespace dcine
