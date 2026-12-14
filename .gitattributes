@@ -1,0 +1,2 @@
+# Preserve the packaged LUT byte-for-byte on Windows checkouts and builds.
+lut/*.cube text eol=lf
