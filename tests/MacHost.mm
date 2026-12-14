@@ -245,7 +245,7 @@ int main(int argc, char **argv) {
             CHECK(std::abs(results[2] - frames / double(rate)) < 1e-5);
             if (!fileMode) {
                 CHECK(std::abs(results[0] - 85) < .05 && std::abs(results[3] + 20) < .01);
-                CHECK(std::abs(results[1] - results[0] - 10 * std::log10(2. / 10)) < .001);
+                CHECK(std::abs(results[1] - results[0]) < .001);
                 CHECK(std::abs(results[4] - 85) < .05 && results[5] >= results[4]);
             }
             std::printf("  Leq(m) %.6f dB   sample peak %.2f dBFS   pass-through bit-identical\n",

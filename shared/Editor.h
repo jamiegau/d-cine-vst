@@ -128,7 +128,7 @@ class Editor : public EditorView {
             "Drag up or right to increase. Hold Shift for fine control. Double-click to reset.");
 #else
         row("Short Term", "Blue trace. Rolling Leq(m) for the selected Short Time.",
-            "Until the window fills, earlier time counts as silence.");
+            "Until the window fills, only measured audio counts.");
         row("Long Term", "All measured audio since Reset, including pauses in the mix.",
             "Use one complete pass to check the advert against target.");
         row("Momentary / Max", "Teal trace. Latest 400 ms and highest value since Reset.");

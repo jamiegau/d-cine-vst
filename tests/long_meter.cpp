@@ -38,7 +38,10 @@ static void windows() {
         for (int w = 0; w < 8; ++w) {
             const int length = lengths[w];
             double sum = energy[t + 1] - energy[std::max(0, t + 1 - length)];
-            auto expected = dcine::Meter::level(sum / (length * frames));
+            auto expected = dcine::Meter::level(sum / (std::min(t + 1, length) * frames));
+            // WLM LM1 shows the same Short and Long Term until this window fills.
+            if (t + 1 <= length)
+                CHECK(std::abs(meter.rolling[w] - meter.integrated()) < 1e-6);
             CHECK(std::abs(meter.rolling[w] - expected) < 1e-5);
             if (!w)
                 maxMomentary = std::max(maxMomentary, expected);

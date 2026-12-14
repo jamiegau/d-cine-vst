@@ -1,6 +1,6 @@
 # D-Cine · Cine Post Prod Tools
 
-[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.7.0](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.7.0) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.7.1](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.7.1) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
 
 Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
 
@@ -16,7 +16,7 @@ Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci
 
 ## Install
 
-Close Resolve and other plugin hosts. On Windows x64, [download the standalone MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.0/D-Cine-0.7.0-Windows-x64.msi), double-click it and approve the Windows Installer prompt. Remove **D-Cine Post Production Tools** in Installed Apps. No PowerShell scripts or policy changes are needed. The package is unsigned, so your PC may still require administrator approval.
+Close Resolve and other plugin hosts. On Windows x64, [download the standalone MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.7.1/D-Cine-0.7.1-Windows-x64.msi), double-click it and approve the Windows Installer prompt. Remove **D-Cine Post Production Tools** in Installed Apps. No PowerShell scripts or policy changes are needed. The package is unsigned, so your PC may still require administrator approval.
 
 On Apple silicon or Linux, extract the entire [release ZIP](https://github.com/jamiegau/d-cine-vst/releases/latest) and run `bash Install.command` or `bash Install.sh` respectively. Keep the matching Uninstall script. Every ZIP includes an offline manual at `docs/intro.html`. The optional Windows ZIP also includes the MSI, CMD launchers and the raw bundles. For manual copies, platform limitations and troubleshooting see [Download](docs/download.md).
 
@@ -54,7 +54,7 @@ The processor analyses overlapping, sine-windowed Fourier transforms. It estimat
 
 ## Leq(m)
 
-**Long Term** measures the entire programme since reset. **Short Term** defaults to 10 seconds with eight windows from 400 ms to 2 minutes. Missing time at startup counts as silence in the rolling windows. Switching windows preserves the measurement. The 30-second graph shows Short Term and 400 ms Momentary, refreshed every 50 ms. Max holds the highest Momentary reading. Values are displayed to one decimal place. The [meter guide](docs/loudness.md) includes a reference test and WLM comparison.
+**Long Term** measures the entire programme since reset. **Short Term** defaults to 10 seconds with eight windows from 400 ms to 2 minutes. Each rolling window uses only the measured audio until it fills. Switching windows preserves the measurement. The 30-second graph shows Short Term and 400 ms Momentary, refreshed every 50 ms. Max holds the highest Momentary reading. Values are displayed to one decimal place. The [meter guide](docs/loudness.md) includes a reference test and WLM comparison.
 
 Insert after all gain and processing. Choose mono, stereo, 5.1 or 7.1 with side and rear surrounds. Route only the programme. Exclude accessibility and sync tracks before the meter. Eight inputs are treated as 7.1.
 

@@ -17,7 +17,7 @@ Open the **Fairlight** page with the musical note at the bottom of Resolve. Open
 
 ![Mac VST3 test host after 30 seconds of dynamic 5.1 audio. Short Term is 78.3 dB and Long Term is 78.1 dB.](images/DCineLeqM.webp)
 
-**Short Term** shows the most recent **10 seconds** by default. Choose 400 ms, 1, 2, 3, 10 or 30 seconds, or 1 or 2 minutes under **Short Time**. The blue trace updates every 50 ms. You can switch windows even on Hold to review the same passage at different speeds. During startup the unfilled portion of each window counts as silence.
+**Short Term** shows the most recent **10 seconds** by default. Choose 400 ms, 1, 2, 3, 10 or 30 seconds, or 1 or 2 minutes under **Short Time**. The blue trace updates every 50 ms. You can switch windows even on Hold to review the same passage at different speeds. After Reset each window uses only the audio measured so far. Short Term initially follows Long Term and then rolls once the window fills.
 
 **Long Term** is the integrated Leq(m) of all measured samples since reset, including quiet passages. Use it for the delivery reading. Changing Short Time leaves it intact. The display rounds to one decimal place. The calculation and target comparison retain full precision.
 
@@ -59,7 +59,7 @@ When opening a 0.6.1 session, the old Transport mode maps to Follow. Manual and 
 
 ## 5. Prove the meter path
 
-For a reference check, feed a 2 kHz sine with **−20 dBFS sample peak** to the left front only on a unity-gain path. Keep monitoring down. Choose **10 s**, reset and start the tone. After two seconds, expect **85.0 dB Long Term** and **78.0 dB Short Term**. Eight seconds of the rolling window are still silent. After ten seconds both readings should be about **85.0 dB**. The sample peak should be **−20.0 dBFS**. Two identical front channels add roughly 3 dB. Remove the tone from the delivery session.
+For a reference check, feed a 2 kHz sine with **−20 dBFS sample peak** to the left front only on a unity-gain path. Keep monitoring down. Choose **10 s**, reset and start the tone. After two seconds, expect **85.0 dB** for both Long Term and Short Term. Both should still read about **85.0 dB** at ten seconds. The sample peak should be **−20.0 dBFS**. Two identical front channels add roughly 3 dB. Remove the tone from the delivery session.
 
 Long Term moves more slowly as each new second contributes a smaller share. Look at **Momentary** for rapid changes. If all values freeze, check Hold, bypass, transport, bus routing and whether Duration advances.
 
@@ -67,7 +67,7 @@ Long Term moves more slowly as each new second contributes a smaller share. Look
 
 1. Put both meters on the same final 5.1 bus, with no processing between them. Disable WLM gain changes and limiting. Use **LM1**, **All**, **Leq(m)**, **10 sec** and **Follow Transport** in WLM. See the [Waves WLM manual](https://assets.wavescdn.com/pdf/plugins/wlm-loudness-meter.pdf) for method and transport settings.
 2. Choose **Follow** and **10 s** in D-Cine. Check the LFE calibration before the pass. Excluding the LFE in only one meter can change the reading. For an initial check use a signal with a silent LFE. Match the target for the same on-screen comparison. The 85 dB trailer target and 82 dB advert target do not change measured loudness.
-3. Disable looping. Reset both meters while stopped. Play the same cut once from first to last frame. Compare elapsed times before comparing **Long Term**. A 5.4-second reading and a 3-minute reading cover different audio even on the same bus.
+3. Disable looping. Reset both meters while stopped. Play the same cut once from first to last frame. Watch both timers. If WLM counts stopped audio on your system, pause it manually or reset both during continuous playback and compare before stopping. Compare elapsed times before comparing **Long Term**. A 5.4-second reading and a 3-minute reading cover different audio even on the same bus.
 4. Compare WLM’s small decimal values with D-Cine. Compare **Short Term** during playback after at least ten seconds, at the same point in the same passage. WLM true peak (dBTP) can differ from D-Cine sample peak (dBFS).
 
 For final QC, import the actual rendered file into an empty timeline and repeat the test without upmixing it again. Check channel mapping and audible sync. This is an electrical production measurement. Follow the required certification procedure for formal delivery.

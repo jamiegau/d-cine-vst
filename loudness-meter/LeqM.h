@@ -125,8 +125,8 @@ struct Meter {
         if (++partial >= sliceFrames) {
             slices[cursor] = sliceEnergy;
             // Walk newest to oldest once, reusing the energy at each boundary.
-            // A fixed denominator treats time before reset as silence. Long Term
-            // always divides by the actual measured sample count instead.
+            // Until a window fills, use only samples measured since Reset.
+            // Actual silence on the bus still contributes to the elapsed time.
             double sum = 0;
             int at = cursor, used = 0;
             for (int w = 0; w < History::windows; ++w) {
@@ -137,7 +137,8 @@ struct Meter {
                         at = int(slices.size()) - 1;
                     ++used;
                 }
-                rolling[w] = level(sum / (double(length) * sliceFrames));
+                const auto frames = std::min(count, uint64_t(length) * sliceFrames);
+                rolling[w] = level(sum / frames);
             }
             if (++cursor == int(slices.size()))
                 cursor = 0;
