@@ -40,3 +40,6 @@ jobs:
       - name: Verify conflict handling, installation, repair and removal
         run: python tests/windows_installer.py
         shell: cmd
+      - name: Click Exit, Install, Install again and Replace on the real dialogs
+        run: python tests/windows_dialogs.py
+        shell: cmd

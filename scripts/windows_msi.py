@@ -2,6 +2,7 @@
 """Compile a self-contained x64 MSI with wixl and Windows Installer standard actions."""
 from pathlib import Path, PureWindowsPath
 import subprocess
+from installer_dialogs import add_dialogs
 from tempfile import TemporaryDirectory
 from uuid import UUID, uuid5
 from xml.etree.ElementTree import Element, SubElement, ElementTree
@@ -18,9 +19,12 @@ def make_msi(output, version, files):
                          Name=TITLE, Language="1033", Version=version, UpgradeCode=str(UPGRADE).upper())
     SubElement(product, "Package", InstallerVersion="500", Compressed="yes", InstallScope="perMachine")
     SubElement(product, "MajorUpgrade", DowngradeErrorMessage="A newer D-Cine version is installed.")
+    SubElement(product, "Property", Id="DefaultUIFont", Value="Body")
     SubElement(product, "Media", Id="1", Cabinet="dcine.cab", EmbedCab="yes")
     SubElement(product, "Property", Id="ARPHELPLINK", Value="https://github.com/jamiegau/d-cine-vst")
     SubElement(product, "Condition", Message="D-Cine requires 64-bit Windows.").text = "VersionNT64"
+    SubElement(product, "Condition", Message="Use the interactive installer to confirm replacement.").text = (
+        'Installed OR NOT WIX_UPGRADE_DETECTED OR DCINE_REPLACE = "1"')
     top = SubElement(product, "Directory", Id="TARGETDIR", Name="SourceDir")
     feature = SubElement(product, "Feature", Id="Core", Title=TITLE, Level="1")
     directories = {}
@@ -67,6 +71,7 @@ def make_msi(output, version, files):
             (work / f"{name}.idt").write_bytes(
                 "".join("\t".join(row) + "\r\n" for row in lines).encode("ascii"))
 
+        dialogs = add_dialogs(table, search, version)
         table("AppSearch", ["Property", "Signature_"], ["s72", "s72"],
               ["Property", "Signature_"], search)
         table("DrLocator", ["Signature_", "Parent", "Path", "Depth"], ["s72", "S72", "S255", "I2"],
@@ -74,7 +79,23 @@ def make_msi(output, version, files):
         table("Signature", ["Signature", "FileName", "MinVersion", "MaxVersion", "MinSize",
               "MaxSize", "MinDate", "MaxDate", "Languages"],
               ["s72", "s255", "S20", "S20", "I4", "I4", "I4", "I4", "S255"], ["Signature"], signatures)
-        cmd = ["msibuild", "package.msi", "-i", "AppSearch.idt", "-i", "DrLocator.idt", "-i", "Signature.idt"]
+        cmd = ["msibuild", "package.msi"]
+        for item in sorted(work.glob("*.idt")):
+            cmd.extend(["-i", item.name])
+        # Detect either direction in one row. A second MSI with this exact
+        # version has the same ProductCode and uses maintenance mode instead.
+        cmd += ["-q", "DELETE FROM Upgrade WHERE ActionProperty = 'WIX_DOWNGRADE_DETECTED'",
+                "-q", "DELETE FROM Upgrade WHERE ActionProperty = 'WIX_UPGRADE_DETECTED'",
+                "-q", "INSERT INTO Upgrade (UpgradeCode, Attributes, ActionProperty) VALUES "
+                      f"('{{{str(UPGRADE).upper()}}}', 1, 'WIX_UPGRADE_DETECTED')",
+                "-q", "DELETE FROM LaunchCondition WHERE Condition = 'NOT WIX_DOWNGRADE_DETECTED'",
+                "-q", "UPDATE Property SET Value = 'WIX_UPGRADE_DETECTED;DCINE_REPLACE' "
+                      "WHERE Property = 'SecureCustomProperties'",
+                "-q", "UPDATE InstallExecuteSequence SET Sequence = 1501 WHERE Action = 'RemoveExistingProducts'"]
+        cmd += ["-q", "UPDATE InstallUISequence SET Sequence = 650 WHERE Action = 'LaunchConditions'"]
+        for name, condition, position in dialogs:
+            cmd += ["-q", f"INSERT INTO InstallUISequence (Action, Condition, Sequence) "
+                          f"VALUES ('{name}', '{condition}', {position})"]
         for sequence in ["InstallExecuteSequence", "InstallUISequence"]:
             cmd += ["-q", f"INSERT INTO {sequence} (Action, Sequence) VALUES ('AppSearch', 50)"]
         subprocess.run(cmd, cwd=work, check=True)
