@@ -34,7 +34,7 @@ Click the **D-CINE.NET** badge beside Help to open this introduction in your bro
 
 ## Make a working copy
 
-Duplicate the timeline and name it for the destination, for example “30s Cinema 5.1 PQ check”. Keep the original stereo mix available but muted when you audition the upmix. Confirm the frame rate, picture size, exact start and end, audio channel order, loudness limit and display specification with the recipient.
+For a single stereo MP4, use one 5.1 track for Upmix and Bus 1 for Leq(m). If you keep a separate stereo reference, mute it. Confirm the frame rate, picture size, exact start and end, audio channel order, loudness limit and display specification with the recipient.
 
 ![Resolve page bar with Edit selected. Color is the wheel and Fairlight is the musical note](images/pages.webp)
 

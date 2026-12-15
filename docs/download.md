@@ -86,7 +86,7 @@ Default Resolve LUT roots follow the [Resolve reference manual](https://document
 ## Verify the installation
 
 1. Restart the host. Open **Preferences → System → Audio Plugins** and confirm both D-Cine entries are enabled. Add the VST3 directory to the scan list if absent. Save and restart.
-2. On Fairlight, open **Mixer** and use **Effects +** on a compatible strip. Find **D-Cine Leq(m)** and **D-Cine Stereo Upmix**. Try the [calibration check](loudness.md) and [routing test](upmix.md).
+2. On Fairlight, open **Mixer** and use **Effects +** on a compatible strip. Find **D-Cine Leq(m)** and **D-Cine Stereo Upmix**. Put [Upmix on the advert track](upmix.md) and [Leq(m) on Bus 1](loudness.md).
 3. On Edit, put an Adjustment Clip above picture, apply **D-Cine Light Budget** and check **Inspector → Effects → Open FX**. An empty panel can indicate an earlier build still loaded in memory. Confirm the path and restart.
 4. In **Project Settings → Color Management → Lookup Tables**, click **Update Lists**. Verify **D-Cine** in the Color page LUT browser. Leave the project LUT selectors alone. Read [the 48-nit check](hdr-light-budget.md) before using it.
 

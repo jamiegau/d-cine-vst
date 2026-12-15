@@ -36,7 +36,7 @@ it to an absolute HDR master. Keep the OFX display on Pass through at export.
 
 Leq(m) defaults to Follow and 10 s Short Term. Reset before each full
 programme pass. Follow accumulates across loops. Choose New pass to
-restart on each loop. See docs/loudness.html for comparison with WLM.
+restart on each loop. See docs/loudness.html to measure Bus 1.
 
 On Mac and Windows, check the loaded version beside D-CINE.NET in each
 VST3 window and below the Light Budget title in the scope. Older builds
@@ -49,7 +49,7 @@ Turn LINK off for independent review. LIVE follows the playhead.
 TC uses the host timeline clock. Render follows host requests if the clock
 is unavailable. A seek recalls a stored reading. Only rendered frames are
 updated. Reopening the scope on the same instance keeps history in memory.
-See docs/hdr-light-budget.html for the illustrated reverse playback example.
+See docs/hdr-light-budget.html for the illustrated HDR workflow.
 
 To remove, quit Resolve. On Windows use Settings > Apps > Installed apps >
 D-Cine Post Production Tools > Uninstall, or double-click Uninstall.cmd.
