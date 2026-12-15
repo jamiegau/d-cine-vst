@@ -1,24 +1,24 @@
 # Download
 
-Version 0.8.1 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, licences and an illustrated offline manual. Use the Windows MSI or open D-Cine Installer.app inside the Apple silicon ZIP. Linux includes shell scripts.
+Version 0.8.2 includes both VST3s, the Light Budget OpenFX bundle, the 48-nit LUT, licences and an illustrated offline manual. Use the Windows MSI or open D-Cine Installer.app inside the Apple silicon ZIP. Linux includes shell scripts.
 
 ## Choose your computer
 
 | Release | Architecture | Interface |
 | --- | --- | --- |
-| [Mac installer app (ZIP)](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Extract the ZIP. Double-click D-Cine Installer.app. Run Resolve natively. |
-| [Windows installer](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Windows-x64.msi) | Windows x64 | Recommended. Double-click the MSI. No PowerShell required. |
-| [Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Windows-x64.zip) | 64-bit x86 PC | Optional copy of the same MSI with CMD launchers, manual and loose plugin files. |
-| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
+| [Mac installer app (ZIP)](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-macOS-arm64.zip) | macOS 12 or later, Apple silicon | Extract the ZIP. Double-click D-Cine Installer.app. Run Resolve natively. |
+| [Windows installer](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Windows-x64.msi) | Windows x64 | Recommended. Double-click the MSI. No PowerShell required. |
+| [Windows ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Windows-x64.zip) | 64-bit x86 PC | Optional copy of the same MSI with CMD launchers, manual and loose plugin files. |
+| [Download Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Linux-x64.zip) | x86-64, glibc 2.28 or later | Generic VST3 controls and OpenFX overlays. No floating scope or custom editors. |
 
-[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.1) · [MIT source](https://github.com/jamiegau/d-cine-vst)
+[SHA-256 checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/SHA256SUMS) · [Release notes](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.2) · [MIT source](https://github.com/jamiegau/d-cine-vst)
 
 The Mac app and plugins are ad hoc signed. The app is unnotarised and its embedded installer package is unsigned. The Windows installer is unsigned. An administrator prompt alone does not establish the publisher’s identity. Windows and Linux builds are cross-compiled. Linux meter visibility depends on whether the host displays read-only VST3 parameters. Test on a copy before production use.
 
 ## Prepare to install
 
 1. Save your project, exit Resolve and close other audio or video hosts.
-2. Compare the download with the checksums above. In the download directory use `certutil -hashfile D-Cine-0.8.1-Windows-x64.msi SHA256` in Windows Command Prompt, `shasum -a 256 D-Cine-0.8.1-macOS-arm64.zip` on Mac or `sha256sum D-Cine-0.8.1-Linux-x64.zip` on Linux. If the strings differ, stop.
+2. Compare the download with the checksums above. In the download directory use `certutil -hashfile D-Cine-0.8.2-Windows-x64.msi SHA256` in Windows Command Prompt, `shasum -a 256 D-Cine-0.8.2-macOS-arm64.zip` on Mac or `sha256sum D-Cine-0.8.2-Linux-x64.zip` on Linux. If the strings differ, stop.
 3. If using a ZIP, extract the entire folder to a local drive. The standalone MSI needs no extraction.
 4. Keep a backup of personal presets and any modified files. Only one copy of each plugin should be in the host’s scan paths. Leave unrelated plugins and LUTs in place.
 
@@ -35,14 +35,14 @@ The Mac app and plugins are ad hoc signed. The app is unnotarised and its embedd
 
 ## Windows PC
 
-1. Double-click **D-Cine-0.8.1-Windows-x64.msi** in Explorer. The optional Windows ZIP contains the identical installer. Its **Install.cmd** opens the same dialog.
+1. Double-click **D-Cine-0.8.2-Windows-x64.msi** in Explorer. The optional Windows ZIP contains the identical installer. Its **Install.cmd** opens the same dialog.
 2. Read the installed and incoming versions. Choose the action above, then approve Windows Installer if prompted. For a replacement, back up any changes to the installed files first.
 3. Find **D-Cine Post Production Tools** under **Settings → Apps → Installed apps**. Open the offline manual at `C:\Program Files\D-Cine\Post Production Tools\docs\intro.html`.
 4. Reopen Resolve and complete the checks below.
 
 ![First installation on Windows. Select Install to continue or Exit to cancel.](images/windows-fresh-exit.webp)
 
-![An earlier MSI is registered. Check that the version change from 0.8.0 to 0.8.1 is the one you want before choosing Replace.](images/windows-replace-exit.webp)
+![Example from an earlier release. Check both version numbers before choosing Replace.](images/windows-replace-exit.webp)
 
 ![The same release is installed. Install again restores the managed files.](images/windows-same-exit.webp)
 
@@ -50,12 +50,12 @@ The MSI recognises versions registered by Windows Installer. A previous manual o
 
 ## Mac on Apple silicon
 
-1. Unzip **D-Cine-0.8.1-macOS-arm64.zip** in Finder. Open the resulting folder and double-click **D-Cine Installer.app**. Finder may hide the .app extension. No Terminal command is required for installation.
+1. Unzip **D-Cine-0.8.2-macOS-arm64.zip** in Finder. Open the resulting folder and double-click **D-Cine Installer.app**. Finder may hide the .app extension. No Terminal command is required for installation.
 2. Read the version prompt and choose **Install**, **Replace**, **Install again** or **Exit**. If Resolve is running, save your work and quit it before trying again.
 3. Continue in Apple’s **Installer**, choose the startup disk and approve the administrator request. Wait for the success message. If you cancel before installation, reopen the app when ready.
 4. Keep the extracted folder for its offline guide and **Uninstall.command**. Reopen Resolve normally and check the plugin versions.
 
-![The Mac installer found 0.8.0. Choose Replace to install 0.8.1 for all users or Exit to keep 0.8.0.](images/mac-replace.webp)
+![Example from an earlier release. Choose Replace to upgrade for all users or Exit to keep the installed version.](images/mac-replace.webp)
 
 The app reads the three system bundle versions. A second warning identifies per-user copies under `~/Library/Audio/Plug-Ins/VST3` or `~/Library/OFX/Plugins`. Those copies can take precedence. Back up and move only the old D-Cine user bundles outside the scan folders. Installing the system version does not remove user copies.
 
@@ -92,7 +92,7 @@ Default Resolve LUT roots follow the [Resolve reference manual](https://document
 
 ### Check which version is running
 
-Open each effect on Mac or Windows. Look for **v0.8.1** immediately to the left of **D-CINE.NET** in both VST3 windows and below the **Light Budget** title in the floating scope. You can read the number during playback or with Help open. Each window reports the plugin loaded by the host.
+Open each effect on Mac or Windows. Look for **v0.8.2** immediately to the left of **D-CINE.NET** in both VST3 windows and below the **Light Budget** title in the floating scope. You can read the number during playback or with Help open. Each window reports the plugin loaded by the host.
 
 If an older number appears or the version is missing, quit Resolve fully. Check the system and user paths above for duplicate D-Cine bundles. Back up and move older copies outside the scan folders, reopen Resolve and check all three windows again. Versions before 0.8.1 have no header number. On Linux use the host’s plugin information where available.
 

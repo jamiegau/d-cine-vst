@@ -1,6 +1,10 @@
 # HDR Light Budget
 
-Check an advert for HDR by Barco or a 300-nit LED screen. Confirm the HDR format and frame rate with the cinema first.
+Prepare trailers, adverts and other pre-show material for DCI HDR projection or an emissive screen such as a 300-nit direct-view LED display.
+
+**D-Cine Light Budget uses its own estimate of the light a frame needs. It does not replace the Barco HDR Lightbox LSB-430.** Use it to find bright shots and try initial trims in Resolve. For a light-steering finish, review the grade in a suite with a light-steering projector.
+
+Our aim is to make HDR finishing easier for producers. More HDR content gives cinemas a reason to adopt a common theatrical standard across brands. Confirm the display limits, HDR format and frame rate with the cinema before starting.
 
 ## 1. Create the project
 
@@ -108,7 +112,7 @@ Turn **LINK** off to browse measured frames independently. With supported local 
 
 ![This earlier DCP check measured 721 frames with none missing or over limit.](images/resolve-721.webp)
 
-![Open Help for the display modes and controls.](images/scope-help.webp)
+![Help explains when to use the estimates, where to check the final grade and how to use each control.](images/scope-help.webp)
 
 </details>
 

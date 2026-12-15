@@ -3,6 +3,12 @@ Open source under MIT. https://github.com/jamiegau/d-cine-vst
 Online manual: https://tools.d-cine.net/s1/cine-post-prod-tools/intro/
 Offline manual: open docs/intro.html in a browser. Markdown is also included.
 
+Light Budget provides independent estimates for initial HDR trims. It does
+not replace the Barco HDR Lightbox LSB-430. For light-steering projection,
+check the final grade in a suite with a light-steering projector. See the
+HDR guide for trailers, adverts and other pre-show material for DCI HDR
+projection and direct-view LED screens.
+
 Close Resolve and audio hosts. Extract the complete ZIP first. Verify its
 SHA-256 against the matching SHA256SUMS. Keep this folder for removal.
 These builds are unsigned on Windows and ad hoc signed on Apple silicon.

@@ -12,6 +12,12 @@ A stereo advert arrives with a voice-over, music and a hard cut to a bright end 
 
 The audio tools are **VST3** effects in Fairlight. Light Budget is an **OpenFX** video effect on Edit or Color. The tools do not create a DCP, set HDR package metadata, certify a mix or control a projector.
 
+## Preparing an HDR pre-show
+
+**Light Budget provides independent guidance. It does not replace the Barco HDR Lightbox LSB-430.** Use the graphs to spot shots that may exceed the available light and try initial trims in Resolve. For light-steering projection, check the final grade in a suite with a light-steering projector.
+
+The [HDR walkthrough](hdr-light-budget.md) also covers trailers, adverts and other pre-show material for DCI HDR projectors and direct-view LED screens. We want more producers to be able to finish in HDR. A wider choice of content gives cinemas a reason to adopt a common theatrical HDR standard across brands.
+
 ## Install the suite
 
 1. Get the [Windows MSI, Mac installer ZIP or Linux ZIP](download.md) for your computer. The page lists architectures, checksums and native testing limits.
@@ -24,7 +30,7 @@ The audio tools are **VST3** effects in Fairlight. Light Budget is an **OpenFX**
 
 ## Check the version in Resolve
 
-Open the plugin window on Mac or Windows. In both VST3s, **v0.8.1** appears to the left of **D-CINE.NET**. In the floating scope it sits below **Light Budget**. The number identifies the code running in that window, even if you have since installed an update. If it is missing or different, follow [Verify the installation](download.md).
+Open the plugin window on Mac or Windows. In both VST3s, **v0.8.2** appears to the left of **D-CINE.NET**. In the floating scope it sits below **Light Budget**. Some walkthrough images show an earlier release. Check the number in your running plugin against the version you installed. If it is missing or different, follow [Verify the installation](download.md).
 
 ## Help inside Resolve
 

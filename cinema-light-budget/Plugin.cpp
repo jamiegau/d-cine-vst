@@ -73,7 +73,9 @@ void describe(Effect e) {
     prop->propSetString(
         p, kOfxPropPluginDescription, 0,
         "D-Cine Light Budget v" DCINE_VERSION
-        " · Open-source cinema luminance scopes (MIT). https://github.com/jamiegau/d-cine-vst");
+        " · Independent guidance for HDR pre-show trims on DCI HDR projectors and direct-view LED screens. "
+        "It does not replace the Barco HDR Lightbox LSB-430. Verify the grade in a cinema grading suite. "
+        "Open source (MIT). https://github.com/jamiegau/d-cine-vst");
     prop->propSetString(p, kOfxImageEffectPluginPropGrouping, 0, "D-Cine");
     prop->propSetString(p, kOfxImageEffectPropSupportedContexts, 0, kOfxImageEffectContextFilter);
     prop->propSetString(p, kOfxImageEffectPropSupportedPixelDepths, 0, kOfxBitDepthFloat);

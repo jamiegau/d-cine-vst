@@ -1,6 +1,6 @@
 # D-Cine · Cine Post Prod Tools
 
-[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.8.1](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.1) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.8.2](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.2) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
 
 Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
 
@@ -12,17 +12,27 @@ Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci
 | [HDR Light Budget](docs/hdr-light-budget.md) | Set up PQ, check the 48-nit LUT and render an HDR test DCP. |
 | [Download and uninstall](docs/download.md) | Get Apple silicon, Windows x64 or Linux x64 packages and checksums. |
 
+## Where Light Budget fits in HDR cinema
+
+**D-Cine Light Budget is an independent guide for initial trims. It does not replace the [Barco HDR Lightbox LSB-430](https://assets.barco.com/asset/888ce5ad-52dc-4915-b460-fe5e89416371/Barco-HDR-Lightbox-LSB-430-en-Spec-sheet.pdf).** The plugin uses its own model to estimate how much light a frame needs. A small reflection and a full-screen white end card can have the same peak brightness but make very different demands on a projector.
+
+Use the graphs in Resolve to find demanding shots and try a trim before booking a grading suite. For a light-steering finish, review the final grade in a suite equipped with a light-steering projector. The estimates cannot predict exactly how that projector will render a shot.
+
+You can also prepare **trailers, adverts and other pre-show content** for a DCI HDR presentation on a projector or an emissive display such as a direct-view LED screen. Use the target venue’s limits and check the result on the intended display.
+
+We want to make HDR finishing accessible to more producers. When cinemas can programme an entire show in HDR, including the pre-show, they have a stronger reason to upgrade. Our goal is wider adoption of a common theatrical HDR standard across equipment brands.
+
 ![Light Budget scope with three time-aligned graphs in the Mac OpenFX test host](docs/images/scope.webp)
 
 ## Install
 
 Quit Resolve and all plugin hosts. Use the [download and removal guide](docs/download.md) for checksums, scan paths and legacy installations.
 
-- **Windows x64** — double-click the [MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Windows-x64.msi). Remove it in Installed apps. The Windows ZIP adds the manual, raw bundles and optional CMD launchers.
-- **Apple silicon** — extract the [Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-macOS-arm64.zip), double-click **D-Cine Installer.app** and continue in Apple’s Installer on the startup disk. Keep **Uninstall.command** for removal.
-- **Linux x64** — extract the [Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/D-Cine-0.8.1-Linux-x64.zip) and run `bash Install.sh`. Remove with the matching `bash Uninstall.sh` before upgrading.
+- **Windows x64** — double-click the [MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Windows-x64.msi). Remove it in Installed apps. The Windows ZIP adds the manual, raw bundles and optional CMD launchers.
+- **Apple silicon** — extract the [Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-macOS-arm64.zip), double-click **D-Cine Installer.app** and continue in Apple’s Installer on the startup disk. Keep **Uninstall.command** for removal.
+- **Linux x64** — extract the [Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Linux-x64.zip) and run `bash Install.sh`. Remove with the matching `bash Uninstall.sh` before upgrading.
 
-Windows and Mac show **Install** on first use. When an existing version is detected, check both numbers and choose **Replace**, or **Install again** for the same version. **Exit** leaves the current installation untouched. The Mac installer preserves manual and modified files and reports conflicts. Check for old user-level copies. The Windows packages and embedded Mac package are unsigned. The Apple silicon app is ad hoc signed and unnotarised. Verify the [release checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.1/SHA256SUMS) before installing.
+Windows and Mac show **Install** on first use. When an existing version is detected, check both numbers and choose **Replace**, or **Install again** for the same version. **Exit** leaves the current installation untouched. The Mac installer preserves manual and modified files and reports conflicts. Check for old user-level copies. The Windows packages and embedded Mac package are unsigned. The Apple silicon app is ad hoc signed and unnotarised. Verify the [release checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/SHA256SUMS) before installing.
 
 Every ZIP includes **docs/intro.html** for offline use.
 
@@ -30,7 +40,7 @@ The included [48-nit LUT](lut/DCine-PQ-SDR-100-to-Cinema-48.cube) is for a verif
 
 ## Editor controls on Mac and Windows
 
-The open window shows the running build even during playback and while reading Help. Look for **v0.8.1** beside **D-CINE.NET** in either VST3 or below **Light Budget** in the scope. If the number differs or is missing, restart the host and check for duplicate copies in its scan folders.
+The open window shows the running build even during playback and while reading Help. Look for **v0.8.2** beside **D-CINE.NET** in either VST3 or below **Light Budget** in the scope. If the number differs or is missing, restart the host and check for duplicate copies in its scan folders.
 
 In either VST3 the top-left switch enables or bypasses the effect. Drag a dial or its numeric field up or right to increase the value. Hold Shift for fine adjustment and double-click to restore the default. Each native panel includes **Help** and a clickable **D-CINE.NET** badge for the online suite guide. Light Budget also offers **Light Budget Help** from the OpenFX Inspector.
 
@@ -146,7 +156,7 @@ The Resolve walkthrough uses Studio 21.2 on Apple silicon. Audio editor examples
 
 Edit the five Markdown chapters and their screenshots under `docs/`. Run `npm ci --ignore-scripts`, then `npm run manual` to compile offline articles. Packaging adds these articles and images automatically. To refresh the website checkout, run `npm run manual -- /path/to/dcnServices/svelte_webapp`. This exports only the generated manual data and images. The site supplies navigation, layout and the sitemap. Keep release URLs and package versions in step when cutting a release.
 
-Building the Mac installer requires Swift, AppKit, iconutil, codesign and pkgbuild on macOS. Run `python3 tests/mac_installer.py dist/D-Cine-{0.8.0,0.8.1}-macOS-arm64.zip` with the previous release available for upgrade testing. Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
+Building the Mac installer requires Swift, AppKit, iconutil, codesign and pkgbuild on macOS. Run `python3 tests/mac_installer.py dist/D-Cine-{0.8.1,0.8.2}-macOS-arm64.zip` with the previous release available for upgrade testing. Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
 
 ## Licence and support
 
