@@ -6,6 +6,8 @@ Check an advert for HDR by Barco or a 300-nit LED screen. Confirm the HDR format
 
 Click **New Project**, then the gear at bottom right → **Master Settings**. Set **1998 × 1080** for 2K Flat or **2048 × 858** for 2K Scope. This example uses **24 fps**.
 
+![Master Settings for a 2K Flat advert at 24 fps.](images/flat-project.webp)
+
 Open **Color Management** and use these settings.
 
 | Setting | Choose |
@@ -13,11 +15,14 @@ Open **Color Management** and use these settings.
 | Color science | DaVinci YRGB Color Managed |
 | Automatic color management | Off |
 | Color processing mode | Custom |
+| Input color space | Rec.709 Gamma 2.4 for the example MP4. Check each source in step 2. |
 | Timeline color space | Rec.2100 ST2084 |
 | Timeline working luminance | HDR 1000 |
 | Input DRT and Output DRT | None for both |
 | Output color space | Rec.2100 ST2084 |
 | Use 203 nits reference for Rec.2100 HDR | Off if shown |
+
+![Resolve 21.2 with a Rec.709 source, a PQ timeline and PQ output.](images/pq-project.webp)
 
 Click **Save**. HDR 1000 sets the working range. You choose the cinema’s light limits in step 5.
 
@@ -111,13 +116,24 @@ Turn **LINK** off to browse measured frames independently. With supported local 
 
 1. Set Light Budget to **Pass through**. Keep the V1 LUT only if the correction belongs in the finished advert.
 2. In Resolve Studio, open **Deliver → Custom Export → Single clip**. Under **Video**, select **DCP → Kakadu JPEG 2000 → 2K DCI Flat** or **2K DCI Scope** to match.
-3. Untick **Use interop packaging** for SMPTE. Tick **HDR**. Under **Composition Settings**, name the advert and set **Content kind** to **Advertisement**.
-4. Enable **Export Audio**. Set **Output Track 1** to [Bus 1 (5.1)](loudness.md). Choose the full advert and an empty folder. Click **Add to Render Queue → Render All**.
+3. Untick **Use interop packaging** for SMPTE. Tick **HDR**. Under **Composition Settings**, enter the composition name and issuer. Set **Content kind → ADV - Advertisement**.
+4. On **Audio**, enable **Export Audio**. Select **Linear PCM**, **48000 Hz**, **24 bit**, **Configuration → 5.1** and **Output Track 1 → [Bus 1 (5.1)](loudness.md)**.
+5. Choose the whole advert and an empty folder. Click **Add to Render Queue → Render All**. Check for a DCP folder with an AssetMap, CPL, packing list and MXF files.
+
+![Video settings for a 2K Flat test. Export Video and HDR are on. Interop is off.](images/dcp-hdr.webp)
+
+![Audio settings. Check both Configuration and Output Track 1.](images/dcp-audio.webp)
 
 **Before delivery**, have the HDR picture and metadata checked. Test the DCP on the target cinema system. Check brightness, colour, all six channels and sync. Selecting a meter preset cannot guarantee playback.
 
 <details>
-<summary>What should the mastering facility verify?</summary>
+<summary>Export checks and troubleshooting</summary>
+
+**Only a MOV appeared?** In our test, switching from audio-only export left the first job without picture. Toggle **Export Video** off and back on, recheck the DCP settings and add a fresh job.
+
+**Check the sound labels.** Resolve Studio 21.2 exported six channels but wrote **Wild Track Format** in our CPL despite the 5.1 selection. Verify channel order and the distributor’s metadata requirements before delivery. Our four-second test measured **68.9 dB Leq(m)** both on Bus 1 and in the decoded DCP.
+
+**Check the picture.** In a Rec.709 MP4 test, white decoded from the HDR DCP measured 98.4 nits without the LUT and 47.0 nits with it. These readings are specific to that test. The 48.1-nit example above used a different source.
 
 - **[HDR by Barco](https://www.barco.com/en/solutions/cinema/hdr-by-barco)** — have the facility confirm the light budget, grade and required package on its approved system.
 - **[DCI HDR LED](https://documents.dcimovies.com/HDR-Addendum/release/1.2.2/)** — check screen and server support, PQ-encoded XYZ picture and HDR signalling in both the composition playlist (CPL) and picture MXF files.
