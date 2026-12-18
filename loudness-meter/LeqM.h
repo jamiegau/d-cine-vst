@@ -82,6 +82,7 @@ class Weight {
 struct Meter {
     Weight filters[8], initial;
     double rate = 48000, total = 0, sliceEnergy = 0, peak = 0, maxMomentary = -120;
+    double instant = -120;
     History::Levels rolling{};
     uint64_t count = 0;
     // Fixed-duration energy slices. Refresh every 50 ms, even after hours of playback.
@@ -105,7 +106,7 @@ struct Meter {
         if (history)
             history->reset();
         rolling.fill(-120);
-        maxMomentary = -120;
+        instant = maxMomentary = -120;
     }
     // An amplitude 0.1 reference sine at 2 kHz in one front channel is 85 dB.
     static double level(double power) { return power > 1e-22 ? 105 + 10 * std::log10(2 * power) : -120; }
@@ -123,6 +124,8 @@ struct Meter {
         sliceEnergy += energy;
         count++;
         if (++partial >= sliceFrames) {
+            // One complete 50 ms slice, independent of the host's block size.
+            instant = level(sliceEnergy / sliceFrames);
             slices[cursor] = sliceEnergy;
             // Walk newest to oldest once, reusing the energy at each boundary.
             // Until a window fills, use only samples measured since Reset.

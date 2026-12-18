@@ -37,7 +37,8 @@ enum {
     Duration,
     Peak,
     Momentary,
-    MomentaryMax
+    MomentaryMax,
+    Instant
 };
 constexpr std::array<double, Count> defaults = {0, .5, 0, 0, 0, History::defaultTime, 0};
 #endif

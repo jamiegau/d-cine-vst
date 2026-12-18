@@ -1,8 +1,10 @@
 # D-Cine · Cine Post Prod Tools
 
-[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.8.2](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.2) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
+[Open-source project](https://github.com/jamiegau/d-cine-vst) · [MIT licence](LICENSE) · [Download 0.8.4](https://github.com/jamiegau/d-cine-vst/releases/tag/v0.8.4) · [Website](https://tools.d-cine.net/s1/cine-post-prod-tools/intro/)
 
 Two VST3 audio effects and an OpenFX video scope for cinema finishing in DaVinci Resolve. Prepare a stereo commercial for a 5.1 room, check its integrated cinema loudness and review bright shots against an estimated projection or LED budget.
+
+**Privacy notice.** These plugins track anonymous usage and check for updates on load by default. [See what is sent and how to opt out](#update-checks-and-privacy) before installation.
 
 | Manual | What you can do |
 | --- | --- |
@@ -28,11 +30,11 @@ We want to make HDR finishing accessible to more producers. When cinemas can pro
 
 Quit Resolve and all plugin hosts. Use the [download and removal guide](docs/download.md) for checksums, scan paths and legacy installations.
 
-- **Windows x64** — double-click the [MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Windows-x64.msi). Remove it in Installed apps. The Windows ZIP adds the manual, raw bundles and optional CMD launchers.
-- **Apple silicon** — extract the [Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-macOS-arm64.zip), double-click **D-Cine Installer.app** and continue in Apple’s Installer on the startup disk. Keep **Uninstall.command** for removal.
-- **Linux x64** — extract the [Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/D-Cine-0.8.2-Linux-x64.zip) and run `bash Install.sh`. Remove with the matching `bash Uninstall.sh` before upgrading.
+- **Windows x64** — double-click the [MSI](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.4/D-Cine-0.8.4-Windows-x64.msi). Remove it in Installed apps. The Windows ZIP adds the manual, raw bundles and optional CMD launchers.
+- **Apple silicon** — extract the [Mac ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.4/D-Cine-0.8.4-macOS-arm64.zip), double-click **D-Cine Installer.app** and continue in Apple’s Installer on the startup disk. Keep **Uninstall.command** for removal.
+- **Linux x64** — extract the [Linux ZIP](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.4/D-Cine-0.8.4-Linux-x64.zip) and run `bash Install.sh`. Remove with the matching `bash Uninstall.sh` before upgrading.
 
-Windows and Mac show **Install** on first use. When an existing version is detected, check both numbers and choose **Replace**, or **Install again** for the same version. **Exit** leaves the current installation untouched. The Mac installer preserves manual and modified files and reports conflicts. Check for old user-level copies. The Windows packages and embedded Mac package are unsigned. The Apple silicon app is ad hoc signed and unnotarised. Verify the [release checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.2/SHA256SUMS) before installing.
+Windows and Mac show **Install** on first use. When an existing version is detected, check both numbers and choose **Replace**, or **Install again** for the same version. **Exit** leaves the current installation untouched. The Mac installer preserves manual and modified files and reports conflicts. Check for old user-level copies. The Windows packages and embedded Mac package are unsigned. The Apple silicon app is ad hoc signed and unnotarised. Verify the [release checksums](https://github.com/jamiegau/d-cine-vst/releases/download/v0.8.4/SHA256SUMS) before installing.
 
 Every ZIP includes **docs/intro.html** for offline use.
 
@@ -40,11 +42,11 @@ The included [48-nit LUT](lut/DCine-PQ-SDR-100-to-Cinema-48.cube) is for a verif
 
 ## Editor controls on Mac and Windows
 
-The open window shows the running build even during playback and while reading Help. Look for **v0.8.2** beside **D-CINE.NET** in either VST3 or below **Light Budget** in the scope. If the number differs or is missing, restart the host and check for duplicate copies in its scan folders.
+The open window shows the running build even during playback and while reading Help. Look for the version you installed beside **D-CINE.NET** in either VST3 or below **Light Budget** in the scope. If the number differs or is missing, restart the host and check for duplicate copies in its scan folders.
 
 In either VST3 the top-left switch enables or bypasses the effect. Drag a dial or its numeric field up or right to increase the value. Hold Shift for fine adjustment and double-click to restore the default. Each native panel includes **Help** and a clickable **D-CINE.NET** badge for the online suite guide. Light Budget also offers **Light Budget Help** from the OpenFX Inspector.
 
-The stereo inputs, six outputs and loudness meter’s sample peak use the WA player scale from −60 to 0 dBFS. The green band ends at −18 dBFS. Yellow starts at −18 dBFS and red starts at −6 dBFS. A pink outline marks peaks at or above 0 dBFS. The band boundaries stay fixed as the bar moves. The Leq(m) readings turn orange above the chosen loudness target. The General and Voice estimate bars show percentages.
+The stereo inputs, six outputs and loudness meter’s sample peak use the WA player scale from −60 to 0 dBFS. The green band ends at −18 dBFS. Yellow starts at −18 dBFS and red starts at −6 dBFS. A pink outline marks peaks at or above 0 dBFS. The band boundaries stay fixed as the bar moves. Long Term turns orange above the loudness target. In 0.8.4, the fast bars show the part above target in orange. The General and Voice estimate bars show percentages.
 
 ## Stereo Upmix
 
@@ -70,9 +72,21 @@ Start at the default −6 dB output trim. Audition **Solo centre** and **Solo fr
 
 The processor analyses overlapping, sine-windowed Fourier transforms. It estimates common sound from mid/side energy, relative channel balance and nearby frequency bins. Time smoothing limits rapid gain changes. The centre signal is subtracted from both fronts and multiplied by √2 in C. Before trim and with silent additional inputs, adding C at −3.01 dB to each corresponding front recovers the delayed source. A full downmix including the decorrelated surrounds can differ. Centred instruments can follow speech into C, and off-centre speech can remain in L/R. The algorithm has no isolated dialogue stem. Reported latency is 2,048 samples at 48 kHz, about 42.7 ms. Bypass retains the delay.
 
+## Update checks and privacy
+
+**Version 0.8.4 enables anonymous usage tracking and update checks by default.** Each plugin instance attempts one background HTTPS request to tools.d-cine.net when loaded. On Mac and Windows, hover over the small teal arrow beside the version to see **Upgrade available** and the new version. Use the [download page](docs/download.md) to install it. The plugin never downloads or installs software automatically.
+
+The request contains the plugin and version, operating system and numeric OS version, plus a rough timeline length band if available. In Resolve the local scripting helper reads frame count and rate. The exact duration stays on the computer. No media, project names, filenames, account details or persistent IDs are sent.
+
+The server records receipt time and estimates country and region from the connection. The service sees your IP address during the connection. It masks it to a network prefix (IPv4 /24 or IPv6 /48) before looking up location through ipwho.is on a cache miss. The plugin event table holds no IP address. Reports count loads and expire according to the administrator’s retention setting, initially 24 months.
+
+**Offline suites** can disable both features before starting Resolve. Set the environment variable **DCINE_OFFLINE=1** for the host or put an empty file named **.dcine-offline** in the user’s home folder. Remove it to resume checks. Processing works without a network connection.
+
 ## Leq(m)
 
-**Long Term** measures the entire programme since reset. **Short Term** defaults to 10 seconds with eight windows from 400 ms to 2 minutes. Each rolling window uses only the measured audio until it fills. Switching windows preserves the measurement. The 30-second graph shows Short Term and 400 ms Momentary, refreshed every 50 ms. Max holds the highest Momentary reading. Values are displayed to one decimal place. The [meter guide](docs/loudness.md) includes a reference test and WLM comparison.
+Version **0.8.4** adds **Instant**. The number and purple bar show the most recent complete 50 ms of weighted audio. Use it to spot cuts and brief sounds. **Momentary** covers 400 ms. The white tick on each bar marks the target. Only compare the full **Long Term** reading with the programme limit.
+
+**Long Term** measures the entire programme since reset. **Short Term** defaults to 10 seconds with eight windows from 400 ms to 2 minutes. Each rolling window uses only the measured audio until it fills. Switching windows preserves the measurement. The 30-second graph shows Short Term and 400 ms Momentary, refreshed every 50 ms. Max holds the highest Momentary reading. Values are displayed to one decimal place. The [meter guide](docs/loudness.md) shows how each reading responds to silence.
 
 Insert after all gain and processing. Choose mono, stereo, 5.1 or 7.1 with side and rear surrounds. Route only the programme. Exclude accessibility and sync tracks before the meter. Eight inputs are treated as 7.1.
 
@@ -156,7 +170,7 @@ The Resolve walkthrough uses Studio 21.2 on Apple silicon. Audio editor examples
 
 Edit the five Markdown chapters and their screenshots under `docs/`. Run `npm ci --ignore-scripts`, then `npm run manual` to compile offline articles. Packaging adds these articles and images automatically. To refresh the website checkout, run `npm run manual -- /path/to/dcnServices/svelte_webapp`. This exports only the generated manual data and images. The site supplies navigation, layout and the sitemap. Keep release URLs and package versions in step when cutting a release.
 
-Building the Mac installer requires Swift, AppKit, iconutil, codesign and pkgbuild on macOS. Run `python3 tests/mac_installer.py dist/D-Cine-{0.8.1,0.8.2}-macOS-arm64.zip` with the previous release available for upgrade testing. Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
+Building the Mac installer requires Swift, AppKit, iconutil, codesign and pkgbuild on macOS. Run `python3 tests/mac_installer.py dist/D-Cine-{0.8.2,0.8.4}-macOS-arm64.zip` with the previous release available for upgrade testing. Run `python3 tests/archives.py` after packaging. It exercises the Mac and Linux scripts in temporary directories and compares the embedded MSI payload against the Windows ZIP using msitools. The Windows installer workflow runs on an isolated GitHub Windows runner. Supply the repository release asset ID and its SHA-256 to test the MSI against Windows Installer. Keep the upgrade GUID stable and bump the version for each release.
 
 ## Licence and support
 

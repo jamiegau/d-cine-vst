@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
         d.numSamples = 512;
         d.inputs = &src;
         d.outputs = &dst;
-        ParameterChanges readings(6);
+        ParameterChanges readings(7);
         d.outputParameterChanges = &readings;
         double energy[6]{}, peaks[6]{};
         const int latency = p->getLatencySamples();
@@ -231,14 +231,24 @@ int main(int argc, char **argv) {
             }
         } else {
             // Read actual VST3 output parameter events, independent of the UI.
-            double results[6]{};
-            CHECK(readings.getParameterCount() == 6);
+            double results[7]{};
+            // The command-line demo can also load a pre-0.8.3 installation.
+            bool hasInstant = false;
+            for (int i = 0; i < editor->getParameterCount(); ++i) {
+                ParameterInfo param{};
+                CHECK(editor->getParameterInfo(i, param) == kResultOk);
+                if (param.id == 106) {
+                    CHECK(param.flags & ParameterInfo::kIsReadOnly);
+                    hasInstant = true;
+                }
+            }
+            CHECK(readings.getParameterCount() == (hasInstant ? 7 : 6));
             for (int i = 0; i < readings.getParameterCount(); i++) {
                 auto *q = readings.getParameterData(i);
                 auto id = q->getParameterId();
                 int32 at;
                 double normalized;
-                CHECK(id >= 100 && id <= 105 &&
+                CHECK(id >= 100 && id <= (hasInstant ? 106 : 105) &&
                       q->getPoint(q->getPointCount() - 1, at, normalized) == kResultOk);
                 results[id - 100] = editor->normalizedParamToPlain(id, normalized);
             }
@@ -247,9 +257,13 @@ int main(int argc, char **argv) {
                 CHECK(std::abs(results[0] - 85) < .05 && std::abs(results[3] + 20) < .01);
                 CHECK(std::abs(results[1] - results[0]) < .001);
                 CHECK(std::abs(results[4] - 85) < .05 && results[5] >= results[4]);
+                CHECK(!hasInstant || std::abs(results[6] - 85) < .05);
             }
             std::printf("  Leq(m) %.6f dB   sample peak %.2f dBFS   pass-through bit-identical\n",
                         results[0], results[3]);
+            if (hasInstant)
+                std::printf("  Instant %.2f   Momentary %.2f   Short Term %.2f dB (0 = meter floor)\n",
+                            results[6], results[4], results[1]);
         }
         // Exercise the real NSView without ever accessing the user's preset library.
         char sandbox[] = "/tmp/dcine-editor-XXXXXX";
@@ -371,7 +385,9 @@ int main(int argc, char **argv) {
                     click(282 + 63 * i, 454);
                     CHECK(std::abs(editor->getParamNormalized(5) - i / 7.) < 1e-6);
                 }
+                click(536, 454);
                 click(402, 412);
+                extra(@"-new-pass.png");
                 CHECK(editor->getParamNormalized(6) == 1 && editor->getParamNormalized(2) == 0);
                 click(300, 412);
                 CHECK(editor->getParamNormalized(6) == 0 && editor->getParamNormalized(2) == 0);

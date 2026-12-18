@@ -54,7 +54,12 @@ class WinEditor final : public Editor {
                 auto bitmap = CreateCompatibleBitmap(out, W, H);
                 auto old = SelectObject(mem, bitmap);
                 WindowsCanvas g(mem);
+                POINT point{};
+                GetCursorPos(&point);
+                ScreenToClient(h, &point);
+                e->notice.update(point.x, point.y);
                 e->paint(g);
+                e->notice.draw(g);
                 BitBlt(out, 0, 0, W, H, mem, 0, 0, SRCCOPY);
                 SelectObject(mem, old);
                 DeleteObject(bitmap);

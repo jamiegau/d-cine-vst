@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT | https://github.com/jamiegau/d-cine-vst
 #pragma once
 #include "Canvas.h"
+#include "Telemetry.h"
+#include <cstdio>
 #ifdef __OBJC__
 #import <Cocoa/Cocoa.h>
 #elif defined(_WIN32)
@@ -12,6 +14,35 @@
 namespace dcine {
 constexpr char toolsURL[] = "https://tools.d-cine.net/s1/cine-post-prod-tools/intro/";
 constexpr int brandWidth = 120;
+struct UpgradeNotice {
+    int x, y;
+    uint64_t latest = 0;
+    bool hovering = false;
+    bool update(int mx, int my) {
+        auto n = telemetry::upgrade();
+        bool over = n && mx >= x - 13 && mx <= x + 13 && my >= y - 13 && my <= y + 13;
+        bool changed = latest != n || hovering != over;
+        latest = n;
+        hovering = over;
+        return changed;
+    }
+    void draw(Canvas &g) const {
+        if (!latest)
+            return;
+        g.circle(x, y, 10, 0x68ded1);
+        g.box(x - 1, y - 4, 2, 10, 0x172126);
+        Point arrow[] = {{x - 5., y + 1.}, {double(x), y - 4.}, {x + 5., y + 1.}};
+        g.path(arrow, 3, 0x172126, 2);
+        if (hovering) {
+            char label[64];
+            std::snprintf(label, sizeof(label), "Upgrade available   v%u.%u.%u",
+                           unsigned(latest / 10000000000ULL), unsigned(latest / 100000 % 100000),
+                           unsigned(latest % 100000));
+            g.roundBox(x - 144, y + 15, 288, 32, 5, 0x111216);
+            g.label(x, y + 22, 13, 0xf5f6fa, label, true);
+        }
+    }
+};
 inline void brand(Canvas &g, int x, int y) {
     g.roundBox(x, y, brandWidth, 28, 5, 0x1a1b1f);
     for (int i = 0; i < 4; ++i) {

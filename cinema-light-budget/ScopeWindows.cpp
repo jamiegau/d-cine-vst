@@ -145,7 +145,7 @@ LRESULT CALLBACK procedure(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
     if (!v)
         return DefWindowProcW(window, msg, wp, lp);
     switch (msg) {
-    case WM_TIMER:
+    case WM_TIMER: {
         if (v->feed->dead) {
             DestroyWindow(window);
             return 0;
@@ -154,9 +154,14 @@ LRESULT CALLBACK procedure(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             ShowWindow(window, SW_RESTORE);
             SetForegroundWindow(window);
         }
-        if (v->refresh())
+        POINT point{};
+        GetCursorPos(&point);
+        ScreenToClient(window, &point);
+        bool changed = v->notice.update(point.x, point.y);
+        if (v->refresh() || changed)
             InvalidateRect(window, nullptr, FALSE);
         return 0;
+    }
     case WM_GETMINMAXINFO: {
         auto limits = reinterpret_cast<MINMAXINFO *>(lp);
         limits->ptMinTrackSize = {1210, 735};
@@ -204,6 +209,7 @@ LRESULT CALLBACK procedure(HWND window, UINT msg, WPARAM wp, LPARAM lp) {
             info.bmiHeader.biBitCount = 32;
             StretchDIBits(mem, x, y, w, h, 0, 0, columns, rows, pixels, &info, DIB_RGB_COLORS, SRCCOPY);
         });
+        v->notice.draw(g);
         BitBlt(out, 0, 0, r.right, r.bottom, mem, 0, 0, SRCCOPY);
         SelectObject(mem, old);
         DeleteObject(bitmap);

@@ -3,6 +3,16 @@ Open source under MIT. https://github.com/jamiegau/d-cine-vst
 Online manual: https://tools.d-cine.net/s1/cine-post-prod-tools/intro/
 Offline manual: open docs/intro.html in a browser. Markdown is also included.
 
+Version checks and usage reporting
+Each plugin load sends the plugin version, OS and version and approximate
+timeline length band to tools.d-cine.net. The service timestamps loads and
+estimates country and region from a masked network address. No project name,
+media, installation ID or IP address is stored in the plugin event table.
+The default retention is 24 months. For offline use, create an empty file
+named .dcine-offline in your home folder or set DCINE_OFFLINE=1 before
+opening Resolve. This disables the local duration query and update checks.
+Hover over the teal arrow on Mac or Windows to see a newer release number.
+
 Light Budget provides independent estimates for initial HDR trims. It does
 not replace the Barco HDR Lightbox LSB-430. For light-steering projection,
 check the final grade in a suite with a light-steering projector. See the
@@ -42,7 +52,10 @@ it to an absolute HDR master. Keep the OFX display on Pass through at export.
 
 Leq(m) defaults to Follow and 10 s Short Term. Reset before each full
 programme pass. Follow accumulates across loops. Choose New pass to
-restart on each loop. See docs/loudness.html to measure Bus 1.
+restart on each loop. Watch Instant (50 ms) for cuts and Momentary
+(400 ms) for brief changes. On Mac and Windows the white ticks mark
+your target. Check Long Term for the full programme. See docs/loudness.html
+to measure Bus 1.
 
 On Mac and Windows, check the loaded version beside D-CINE.NET in each
 VST3 window and below the Light Budget title in the scope. Older builds

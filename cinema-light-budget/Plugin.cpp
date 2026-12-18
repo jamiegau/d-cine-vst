@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "Render.h"
+#include "../shared/Telemetry.h"
 #ifdef _WIN32
 #include <windows.h>
 #endif
 #include "ofxImageEffect.h"
-#ifdef DCINE_SCOPE
 #include "ofxTimeLine.h"
+#ifdef DCINE_SCOPE
 #include <thread>
 #endif
 namespace {
@@ -99,20 +100,32 @@ template <class T> T value(Effect e, const char *key, double t) {
     check(parameters->paramGetValueAtTime(param(e, key), t, &v));
     return v;
 }
-#ifdef DCINE_SCOPE
-using Session = std::shared_ptr<Feed>;
 OfxTimeLineSuiteV1 *timeline;
 bool validFrame(double t) {
     // Reject infinite OFX domains, sentinels and malformed host times before rounding.
     return std::isfinite(t) && std::abs(t) < 1e10;
 }
+bool bounds(Effect e, double &start, double &end) {
+    return timeline && timeline->getTimeBounds && timeline->getTimeBounds(e, &start, &end) == kOfxStatOK &&
+           validFrame(start) && validFrame(end) && end > start && end - start < 1e8;
+}
+double timelineSeconds(Effect e) {
+    double first = 0, last = 0, fps = 0;
+    Props props = nullptr;
+    if (!bounds(e, first, last) || fx->getPropertySet(e, &props) != kOfxStatOK || !props ||
+        prop->propGetDouble(props, kOfxImageEffectPropFrameRate, 0, &fps) != kOfxStatOK ||
+        !(fps > 0 && fps < 1000))
+        return 0;
+    return (last - first + 1) / fps;
+}
+#ifdef DCINE_SCOPE
+using Session = std::shared_ptr<Feed>;
 void connectClock(Effect e, Props args, const Session &feed) {
     double t = 0, start = 0, end = 0;
     if (prop->propGetDouble(args, kOfxPropTime, 0, &t) != kOfxStatOK || !validFrame(t))
         t = 0;
     std::optional<Range> range;
-    if (timeline && timeline->getTimeBounds && timeline->getTimeBounds(e, &start, &end) == kOfxStatOK &&
-        validFrame(start) && validFrame(end) && end > start && end - start < 1e8)
+    if (bounds(e, start, end))
         range = Range{std::llround(start), std::llround(end)};
     feed->locate(std::llround(t), range);
     if (timeline && timeline->getTime && !feed->readClock) {
@@ -303,9 +316,7 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
     try {
         Effect e = (Effect)handle;
         if (same(action, kOfxActionLoad)) {
-#ifdef DCINE_SCOPE
             timeline = (OfxTimeLineSuiteV1 *)host->fetchSuite(host->host, kOfxTimeLineSuite, 1);
-#endif
             threads = (OfxMultiThreadSuiteV1 *)host->fetchSuite(host->host, kOfxMultiThreadSuite, 1);
             fx = (OfxImageEffectSuiteV1 *)host->fetchSuite(host->host, kOfxImageEffectSuite, 1);
             prop = (OfxPropertySuiteV1 *)host->fetchSuite(host->host, kOfxPropertySuite, 1);
@@ -330,6 +341,8 @@ OfxStatus entry(const char *action, const void *handle, Props args, Props) {
                 prop->propSetPointer(propsOf(e), kOfxPropInstanceData, 0, nullptr);
             }
 #endif
+            if (same(action, kOfxActionCreateInstance))
+                dcine::telemetry::loaded("light-budget", timelineSeconds(e));
             return kOfxStatOK;
         } else if (same(action, kOfxActionInstanceChanged))
             changed(e, args);

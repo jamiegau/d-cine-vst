@@ -88,7 +88,9 @@ static NSMutableSet<NSWindow *> *windows;
     if (model->feed->raise.exchange(false))
         [self.window makeKeyAndOrderFront:nil];
     model->feed->pollClock();
-    if (model->refresh())
+    NSPoint p = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
+    bool changed = model->notice.update(p.x, p.y);
+    if (model->refresh() || changed)
         self.needsDisplay = YES;
 }
 - (void)mouseDown:(NSEvent *)e {
@@ -136,6 +138,7 @@ static NSMutableSet<NSWindow *> *windows;
                      CFRelease(data);
                      CGColorSpaceRelease(space);
                  });
+    model->notice.draw(g);
 }
 @end
 void cinema::openScope(std::shared_ptr<Feed> feed) {

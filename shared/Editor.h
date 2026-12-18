@@ -128,16 +128,17 @@ class Editor : public EditorView {
         row("Dial controls",
             "Drag up or right to increase. Hold Shift for fine control. Double-click to reset.");
 #else
-        row("Short Term", "Blue trace. Rolling Leq(m) for the selected Short Time.",
-            "Until the window fills, only measured audio counts.");
+        row("Instant", "Latest 50 ms of weighted sound. The white tick marks your target.",
+            "Played silence clears the bar. Stopping in Follow holds the last reading.");
+        row("Short Term", "Blue trace. Rolling Leq(m) over the selected time, 10 s by default.");
         row("Long Term", "All measured audio since Reset, including pauses in the mix.",
             "Use one complete pass to check the advert against target.");
-        row("Momentary / Max", "Teal trace. Latest 400 ms and highest value since Reset.");
+        row("Momentary / Max", "Teal trace and bar. Latest 400 ms and highest 400 ms since Reset.");
         row("History", "Last 30 measured seconds. Changing Short Time keeps the data.");
         row("Follow", "Counts playback across starts, stops, seeks and loops.",
             "Press Reset before each comparison. Stopped time is skipped.");
         row("New pass", "Starts over on each play or backward jump, including loops.");
-        row("Manual / Hold", "Manual counts all buffers. Hold pauses both meters.",
+        row("Manual / Hold", "Manual counts all buffers. Hold freezes all readings.",
             "Without transport data, Follow also counts all buffers.");
         row("Reset / Bypass", "Reset clears readings on the next block. Bypass pauses metering.");
         row("Target", "Drag to set the reference. Shift adjusts finely. Double-click for 82 dB.");
@@ -210,6 +211,20 @@ class Editor : public EditorView {
 #else
     static constexpr const char *timeLabels[] = {"400 ms", "1 s",  "2 s",   "3 s",
                                                  "10 s",   "30 s", "1 min", "2 min"};
+    // Same 40–100 dB scale as the history plot. The target is a programme
+    // reference, so crossing it on a fast reading only colours the excess.
+    void levelBar(Canvas &g, int x, int y, int width, int h, double db, double target, int colour) {
+        auto pos = [width](double level) {
+            return int(std::lround(width * std::clamp((level - 40) / 60, 0., 1.)));
+        };
+        int end = pos(db), mark = pos(target);
+        g.roundBox(x - 1, y - 1, width + 2, h + 2, 2, field);
+        if (end > 0)
+            g.box(x, y, std::min(end, mark), h, colour);
+        if (end > mark)
+            g.box(x + mark, y, end - mark, h, orange);
+        g.box(x + mark - 1, y - 3, 2, h + 6, ink);
+    }
     void graph(Canvas &g, double target, int window,
                const std::array<float, History::capacity> &readings, int n) {
         g.roundBox(18, 186, 744, 188, 4, edge);
@@ -219,17 +234,18 @@ class Editor : public EditorView {
         g.box(153, 203, 16, 2, blue);
         std::snprintf(buf, sizeof(buf), "Short %s", timeLabels[window]);
         g.text(176, 196, 12, blue, buf, true);
-        g.box(290, 203, 16, 2, teal);
-        auto indicator = [&](int id, int x, const char *label) {
-            float db = data.meters[id - Integrated];
+        g.box(253, 203, 16, 2, teal);
+        auto indicator = [&](float db, int x, const char *label) {
             if (db <= -119)
                 std::snprintf(buf, sizeof(buf), "%s  --.-", label);
             else
                 std::snprintf(buf, sizeof(buf), "%s  %.1f", label, db);
             g.text(x, 196, 12, teal, buf, true);
         };
-        indicator(Momentary, 313, "Momentary");
-        indicator(MomentaryMax, 467, "Max");
+        float momentary = data.meters[Momentary - Integrated];
+        indicator(momentary, 276, "Momentary");
+        levelBar(g, 393, 201, 103, 5, momentary, target, teal);
+        indicator(data.meters[MomentaryMax - Integrated], 517, "Max");
 
         std::snprintf(buf, sizeof(buf), "Target  %.1f dB", target);
         g.box(614, 203, 19, 2, orange);
@@ -279,48 +295,47 @@ class Editor : public EditorView {
         int window = History::window(value(ShortTime));
         std::array<float, History::capacity> readings;
         int n = data.history.read(readings, window);
-        float level = data.meters[0], recent = n ? readings[n - 1] : -120, seconds = data.meters[2],
-              peak = data.meters[3];
+        float instant = data.meters[Instant - Integrated], recent = n ? readings[n - 1] : -120;
+        float level = data.meters[0], seconds = data.meters[2], peak = data.meters[3];
         char buf[72];
         g.box(18, 61, 744, 114, edge);
-        for (int i = 0; i < 2; ++i) {
-            int x = 19 + 245 * i;
-            float db = i ? level : recent;
-            g.box(x, 62, 244, 112, card);
-            g.text(x + 15, 72, 13, dim, i ? "Long Term" : "Short Term", true);
-            if (!i)
-                g.label(x + 192, 72, 13, blue, timeLabels[window], true);
+        constexpr int step = 186;
+        auto reading = [&](int x, const char *title, float db, const char *time, int colour) {
+            g.box(x, 62, step - 1, 112, card);
+            g.text(x + 12, 72, 13, dim, title, true);
             std::snprintf(buf, sizeof(buf), "%.1f", db);
-            g.text(x + 12, 88, 42, db > target ? orange : ink, db <= -119 ? "--.-" : buf, true);
-            g.text(x + 171, 113, 14, dim, "dB");
-            if (!i) {
-                g.roundBox(x + 16, 150, 212, 8, 2, field);
-                g.box(x + 17, 151, int(210 * std::clamp((db - 40) / 60, 0.f, 1.f)), 6,
-                      db > target ? orange : blue);
-                g.box(x + 17 + int(210 * (target - 40) / 60), 146, 2, 16, ink);
-            } else {
-                if (std::abs(db - target) < .05)
-                    std::snprintf(buf, sizeof(buf), "0.0 dB from target");
-                else
-                    std::snprintf(buf, sizeof(buf), "%+.1f dB from target", db - target);
-                g.text(x + 16, 145, 13, db > target ? orange : dim,
-                       db <= -119 ? "Waiting for signal" : buf);
+            g.text(x + 10, 91, 37, !time && db > target ? orange : ink, db <= -119 ? "--.-" : buf, true);
+            g.text(x + 145, 110, 13, dim, "dB");
+            if (time) {
+                g.label(x + 149, 72, 12, colour, time, true);
+                levelBar(g, x + 13, 149, step - 27, 9, db, target, colour);
             }
-        }
-        g.box(509, 62, 252, 112, card);
-        g.text(525, 72, 13, dim, "Sample peak", true);
+        };
+        reading(19, "Instant", instant, "50 ms", purple);
+        reading(19 + step, "Short Term", recent, timeLabels[window], blue);
+        reading(19 + 2 * step, "Long Term", level, nullptr, ink);
+        if (std::abs(level - target) < .05)
+            std::snprintf(buf, sizeof(buf), "0.0 dB from target");
+        else
+            std::snprintf(buf, sizeof(buf), "%+.1f dB from target", level - target);
+        g.text(31 + 2 * step, 145, 12, level > target ? orange : dim,
+               level <= -119 ? "Waiting for signal" : buf);
+
+        constexpr int stats = 19 + 3 * step;
+        g.box(stats, 62, step - 2, 112, card);
+        g.text(stats + 12, 72, 12, dim, "Sample peak", true);
         std::snprintf(buf, sizeof(buf), "%.1f dBFS", peak);
-        g.label(701, 72, 13, peak <= -119 ? dim : scale::color(peak), peak <= -119 ? "--" : buf, true);
-        g.meter(526, 98, 217, 9, peak, false);
-        g.text(525, 120, 12, dim, "Duration");
+        g.label(stats + 134, 72, 12, peak <= -119 ? dim : scale::color(peak), peak <= -119 ? "--" : buf, true);
+        g.meter(stats + 14, 98, step - 30, 9, peak, false);
+        g.text(stats + 12, 120, 12, dim, "Duration");
         int t = int(seconds * 10);
         std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d.%d", t / 36000, t / 600 % 60, t / 10 % 60,
                       t % 10);
-        g.label(698, 120, 12, ink, buf, true);
+        g.label(stats + 132, 120, 12, ink, buf, true);
         std::snprintf(buf, sizeof(buf), "%d channels", data.channels.load());
-        g.text(525, 144, 12, dim, buf);
-        g.circle(662, 152, 4, data.running ? teal : muted);
-        g.text(674, 144, 12, ink, data.running ? "Running" : "Held", true);
+        g.text(stats + 12, 144, 12, dim, buf);
+        g.circle(stats + 104, 152, 4, data.running ? teal : muted);
+        g.text(stats + 115, 144, 12, ink, data.running ? "Running" : "Held", true);
         graph(g, target, window, readings, n);
         g.box(0, 386, W, 1, edge);
         g.box(0, 387, W, 139, card);
@@ -344,6 +359,7 @@ class Editor : public EditorView {
     }
 #endif
   public:
+    UpgradeNotice notice{456, 24};
     Editor(EditController *c, Display &d) : EditorView(c), data(d) {
         setRect(ViewRect(0, 0, W, H));
 #ifdef DCineUpmix

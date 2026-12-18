@@ -18,6 +18,16 @@ The audio tools are **VST3** effects in Fairlight. Light Budget is an **OpenFX**
 
 The [HDR walkthrough](hdr-light-budget.md) also covers trailers, adverts and other pre-show material for DCI HDR projectors and direct-view LED screens. We want more producers to be able to finish in HDR. A wider choice of content gives cinemas a reason to adopt a common theatrical HDR standard across brands.
 
+## Update checks and privacy
+
+**Version 0.8.4 enables anonymous usage tracking and update checks by default.** Each plugin instance attempts one background HTTPS request to tools.d-cine.net when loaded. On Mac and Windows, hover over the small teal arrow beside the version to see **Upgrade available** and the new version. Use the [download page](download.md) to install it. The plugin never downloads or installs software automatically.
+
+The request contains the plugin and version, operating system and numeric OS version, plus a rough timeline length band if available. In Resolve the local scripting helper reads frame count and rate. The exact duration stays on the computer. No media, project names, filenames, account details or persistent IDs are sent.
+
+The server records receipt time and estimates country and region from the connection. The service sees your IP address during the connection. It masks it to a network prefix (IPv4 /24 or IPv6 /48) before looking up location through ipwho.is on a cache miss. The plugin event table holds no IP address. Reports count loads and expire according to the administrator’s retention setting, initially 24 months.
+
+**Offline suites** can disable both features before starting Resolve. Set the environment variable **DCINE_OFFLINE=1** for the host or put an empty file named **.dcine-offline** in the user’s home folder. Remove it to resume checks. Processing works without a network connection.
+
 ## Install the suite
 
 1. Get the [Windows MSI, Mac installer ZIP or Linux ZIP](download.md) for your computer. The page lists architectures, checksums and native testing limits.
@@ -30,7 +40,7 @@ The [HDR walkthrough](hdr-light-budget.md) also covers trailers, adverts and oth
 
 ## Check the version in Resolve
 
-Open the plugin window on Mac or Windows. In both VST3s, **v0.8.2** appears to the left of **D-CINE.NET**. In the floating scope it sits below **Light Budget**. Some walkthrough images show an earlier release. Check the number in your running plugin against the version you installed. If it is missing or different, follow [Verify the installation](download.md).
+Open the plugin window on Mac or Windows. In both VST3s, the version number appears to the left of **D-CINE.NET**. In the floating scope it sits below **Light Budget**. Some walkthrough images show an earlier release. Check the number in your running plugin against the version you installed. If it is missing or different, follow [Verify the installation](download.md).
 
 ## Help inside Resolve
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT  |  D-Cine  |  https://github.com/jamiegau/d-cine-vst
 #include "Panel.h"
+#include "Telemetry.h"
 #include "base/source/fstreamer.h"
 #include "loudness-meter/LeqM.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
@@ -87,10 +88,17 @@ class Plugin final : public SingleComponentEffect {
               ParameterInfo::kIsReadOnly);
         range(MomentaryMax, STR16("Max momentary Leq(m)"), STR16("dB"), 0, 130, 0, 0,
               ParameterInfo::kIsReadOnly);
-        for (int id = Integrated; id <= MomentaryMax; ++id)
+        range(Instant, STR16("Instant Leq(m) 50 ms"), STR16("dB"), 0, 130, 0, 0,
+              ParameterInfo::kIsReadOnly);
+        for (int id = Integrated; id <= Instant; ++id)
             display.meters[id - Integrated] = id == Duration ? 0 : -120;
 #endif
         dsp.prepare(48000);
+#ifdef DCineUpmix
+        telemetry::loaded("upmix");
+#else
+        telemetry::loaded("leqm");
+#endif
         return kResultOk;
     }
     tresult PLUGIN_API setBusArrangements(SpeakerArrangement *in, int32 ni, SpeakerArrangement *out,
@@ -269,6 +277,7 @@ class Plugin final : public SingleComponentEffect {
         publish(Recent, dsp.rolling[History::window(values[ShortTime])], 0, 130);
         publish(Momentary, dsp.rolling[0], 0, 130);
         publish(MomentaryMax, dsp.maxMomentary, 0, 130);
+        publish(Instant, dsp.instant, 0, 130);
         publish(Duration, dsp.seconds(), 0, 86400);
         publish(Peak, 20 * std::log10(std::max(1e-6, dsp.peak)), -120, 12);
 #endif

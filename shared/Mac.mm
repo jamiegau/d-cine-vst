@@ -18,8 +18,12 @@
 }
 - (void)drawRect:(NSRect)rect {
     dcine::MacCanvas g;
-    if (editor)
+    if (editor) {
+        NSPoint p = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
+        editor->notice.update(p.x, p.y);
         editor->paint(g);
+        editor->notice.draw(g);
+    }
 }
 - (void)refresh:(NSTimer *)t {
     [self setNeedsDisplay:YES];

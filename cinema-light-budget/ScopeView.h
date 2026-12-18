@@ -25,6 +25,7 @@ inline std::string timeLabel(FrameNo f, double fps) {
                   f % rate);
 }
 struct ScopeView {
+    dcine::UpgradeNotice notice{166, 40};
     using Canvas = dcine::Canvas;
     using Point = dcine::Point;
     using Bitmap = std::function<void(int, int, int, int, const uint32_t *)>;

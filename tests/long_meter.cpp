@@ -35,6 +35,12 @@ static void windows() {
             meter.push(&x, 1);
         }
         energy[t + 1] = energy[t] + slice;
+        CHECK(std::abs(meter.instant - dcine::Meter::level(slice / frames)) < 1e-6);
+        if (t == 2403) {
+            // Two silent slices clear the filter tail while both longer meters still show signal.
+            CHECK(meter.instant == -120 && meter.rolling[0] > 0 &&
+                  meter.rolling[History::defaultWindow] > 0);
+        }
         for (int w = 0; w < 8; ++w) {
             const int length = lengths[w];
             double sum = energy[t + 1] - energy[std::max(0, t + 1 - length)];
@@ -56,7 +62,7 @@ static void windows() {
               1e-6);
     }
     meter.reset();
-    CHECK(meter.maxMomentary == -120);
+    CHECK(meter.instant == -120 && meter.maxMomentary == -120);
     for (int w = 0; w < 8; ++w)
         CHECK(meter.rolling[w] == -120 && graph.read(view, w) == 0);
 }

@@ -27,6 +27,7 @@ static double playhead = 86400;
 #include <cstdlib>
 #include <cstring>
 #include <dlfcn.h>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
@@ -227,7 +228,7 @@ int main(int argc, char **argv) {
 #ifdef TEST_TIMELINE
     auto *plug = OfxGetPlugin(0);
 #else
-    REQUIRE(argc == 2);
+    REQUIRE(argc == 2 || argc == 3);
     void *module = dlopen(argv[1], RTLD_LOCAL | RTLD_NOW);
     if (!module)
         std::fprintf(stderr, "%s\n", dlerror());
@@ -261,14 +262,19 @@ int main(int argc, char **argv) {
     args.strings[kOfxPropChangeReason] = kOfxChangeUserEdited;
     args.number = playhead;
     call(kOfxActionInstanceChanged);
-    set(&e.controls.params.at("encoding"), 3); // linear Rec.2020, unity = 100 nits
+    // Feed the native scope a tagged PQ signal matching the illustrated walkthrough.
+    auto pq = [](double nits) {
+        double v = std::pow(nits / 10000, 2610. / 16384.);
+        return float(std::pow((3424. + 2413. * 32 * v) / (4096. + 2392. * 32 * v), 2523. / 32));
+    };
+    set(&e.controls.params.at("encoding"), 0);
     auto drawFrame = [&](int f) {
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
                 auto p = &src[4 * (y * w + x)];
                 double r = std::hypot(x - (60 + 1.6 * f), y - h / 2);
-                p[0] = p[1] = p[2] = float(.06 + (.9 + .65 * std::sin(f * .11) + f * .009) *
-                                                     std::exp(-r * r / (900 + f * 8)));
+                p[0] = p[1] = p[2] =
+                    pq(6 + (90 + 65 * std::sin(f * .11) + f * .9) * std::exp(-r * r / (900 + f * 8)));
                 p[3] = 1;
             }
         }
@@ -291,6 +297,46 @@ int main(int argc, char **argv) {
         drawFrame(f);
     playhead = 86490;
     REQUIRE(captureScope("scope.png", 90. / 119));
+    if (argc == 3) {
+        // Measure the same ten-percent white patch through the shipped 1D LUT.
+        std::ifstream cube(argv[2]);
+        std::string row;
+        for (int i = 0; i < 4; ++i)
+            REQUIRE(std::getline(cube, row));
+        std::vector<double> lut;
+        double red, green, blue;
+        while (cube >> red >> green >> blue) {
+            REQUIRE(red == green && red == blue);
+            lut.push_back(red);
+        }
+        REQUIRE(lut.size() == 4096);
+        auto code = pq(100);
+        double index = code * 4095;
+        auto lo = size_t(index);
+        float mapped = lut[lo] + (index - lo) * (lut[lo + 1] - lut[lo]);
+        REQUIRE(std::abs(mapped - pq(48)) < 0.00001);
+        for (bool apply : {false, true}) {
+            for (int i = 0; i < w * h; ++i)
+                for (int c = 0; c < 3; ++c)
+                    src[4 * i + c] = i % w < w / 10 ? (apply ? mapped : code) : 0;
+            for (int i = 0; i < 120; ++i) {
+                args.number = 86400 + i;
+                call(kOfxImageEffectActionRender);
+                REQUIRE(out == src);
+            }
+            REQUIRE(captureScope(apply ? "pq-48.png" : "pq-100.png", 90. / 119));
+        }
+    }
+    // A large 100-nit end card can exceed the mean and highlight limits at modest peak.
+    for (int i = 0; i < w * h; ++i)
+        for (int c = 0; c < 3; ++c)
+            src[4 * i + c] = i % w < w * 3 / 5 ? pq(100) : 0;
+    for (int i = 75; i < 100; ++i) {
+        args.number = 86400 + i;
+        call(kOfxImageEffectActionRender);
+        REQUIRE(out == src);
+    }
+    REQUIRE(captureScope("end-card.png", 90. / 119));
     set(&e.controls.params.at("view"), 2);
     args.strings[kOfxPropName] = "scopeHelp";
     call(kOfxActionInstanceChanged);
